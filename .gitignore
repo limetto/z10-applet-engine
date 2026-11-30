@@ -4,3 +4,4 @@ publish/
 *.user
 .vs/
 *.zip
+tools/z10live_state.json
