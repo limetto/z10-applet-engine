@@ -24,7 +24,17 @@ Befehle:
   wasd      nur W A S D live setzen (10 P, ohne Speichern) und beenden – dann OHNE Zurücksetzen ab-/anstecken:
             leuchtet danach wieder die alte Auswahl, landet „10 P“ nicht im Flash
   check     nach dem Ab-/Anstecken: wurde etwas dauerhaft gespeichert?
-  restore   ursprüngliche Maske mit der vollen Unleash-Sequenz (inkl. Speichern) zurückschreiben
+  restore   ursprüngliche Maske und Profilblock mit der vollen Unleash-Sequenz (inkl. Speichern) zurückschreiben
+
+Ergebnis von „wasd“: Die Live-Maske wird dauerhaft gespeichert → keine Live-Effekte über „10 P“.
+
+Zwei einmalige Tests (je ein Speichervorgang wie beim Speichern in der App, danach „restore“):
+  levels    Customize mit Werten über 1 in der Maske:
+              Zahlenreihe 1..0  = 01 02 03 … 0A
+              Q W E R T Z U I O P = 02 04 08 10 20 40 80 FF 0F F0
+            → leuchten die Tasten unterschiedlich hell (oder anders)?
+  trigger   Modus Trigger, Maske nur W A S D
+            → leuchten W A S D dauerhaft? Leuchten die anderen beim Drücken auf (und W A S D auch)?
 
 Vorher EVGA Unleash UND die Z10 Applet Engine beenden. Liegt im selben Ordner wie z10light.py.
 Abhängigkeit:  pip install hidapi
@@ -183,16 +193,63 @@ def test(z: Z10Light):
 
 def wasd(z: Z10Light):
     profile = z.status()[2]
-    if not os.path.exists(STATE):
-        with open(STATE, "w") as f:
-            json.dump({"profile": profile, "mask": z.read_mask(profile).hex(), "block": z.read_block(profile).hex()}, f, indent=1)
-        print(f"Ausgangszustand gesichert: {STATE}")
+    ensure_state(z, profile)
     send_a(z, profile, mask_of(WASD), b"")
     time.sleep(0.5)
     alive(z)
     print("Jetzt sollten nur W A S D leuchten. Bitte OHNE weiteren Befehl ab- und wieder anstecken.")
     print("  alte Auswahl leuchtet  → nichts gespeichert, Live-Effekte sind unbedenklich")
     print("  nur W A S D leuchtet   → 10 P wird gespeichert; dann  python z10live.py restore")
+
+
+def ensure_state(z: Z10Light, profile: int):
+    if not os.path.exists(STATE):
+        with open(STATE, "w") as f:
+            json.dump({"profile": profile, "mask": z.read_mask(profile).hex(), "block": z.read_block(profile).hex()}, f, indent=1)
+        print(f"Ausgangszustand gesichert: {STATE}")
+
+
+def saved_test(z: Z10Light, mode: int, mask: bytes):
+    profile = z.status()[2]
+    ensure_state(z, profile)
+    blocks = {n: z.read_block(n) for n in range(1, 6)}
+    blk = bytearray(blocks[profile])
+    blk[3] = blk[3] or 0x30
+    blk[4] = 0x80 | mode
+    if blk[5] == 0:
+        blk[5] = 5
+    blocks[profile] = bytes(blk)
+    z.write_profile(profile, mask, blocks)
+    alive(z)
+
+
+LEVEL_ROW = [KEY_TABLE.index(u) for u in (0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13)]   # Q W E R T Z(Y) U I O P
+LEVEL_VALUES = [0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0xFF, 0x0F, 0xF0]
+
+
+def levels(z: Z10Light):
+    m = bytearray(256)
+    for i, p in enumerate(NUMBER_ROW):
+        m[p] = i + 1
+    for p, v in zip(LEVEL_ROW, LEVEL_VALUES):
+        m[p] = v
+    print("Customize mit Maskenwerten über 1:")
+    print("  " + "  ".join(f"{key_name(p)}={i + 1:02X}" for i, p in enumerate(NUMBER_ROW)))
+    print("  " + "  ".join(f"{key_name(p)}={v:02X}" for p, v in zip(LEVEL_ROW, LEVEL_VALUES)))
+    saved_test(z, 1, bytes(m))
+    back = z.read_mask(z.status()[2])
+    print("Zurückgelesen:", " ".join(f"{key_name(p)}={back[p]:02X}" for p in NUMBER_ROW + LEVEL_ROW))
+    print("\nBitte ansehen: Sind 1 → 0 bzw. Q → P unterschiedlich hell? Leuchten einige gar nicht oder blinken?")
+    print("Danach:  python z10live.py restore")
+
+
+def trigger(z: Z10Light):
+    print("Modus Trigger, Maske nur W A S D …")
+    saved_test(z, 2, mask_of(WASD))
+    print("\nBitte ansehen und ausprobieren:")
+    print("  - Leuchten W A S D dauerhaft (ohne zu drücken)?")
+    print("  - Leuchten andere Tasten beim Drücken auf? Und W A S D beim Drücken?")
+    print("Danach:  python z10live.py restore")
 
 
 def check(z: Z10Light):
@@ -222,17 +279,19 @@ def restore(z: Z10Light):
     profile = d["profile"]
     mask = bytes.fromhex(d["mask"])
     blocks = {n: z.read_block(n) for n in range(1, 6)}
+    if "block" in d:
+        blocks[profile] = bytes.fromhex(d["block"])     # Modus/Helligkeit von vor den Tests
     z.write_profile(profile, mask, blocks)
-    print("Ursprüngliche Maske gespeichert. Die Datei z10live_state.json kann gelöscht werden.")
+    print("Ursprüngliche Maske und Einstellungen gespeichert. Die Datei z10live_state.json kann gelöscht werden.")
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "wasd", "check", "restore"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "wasd", "check", "restore", "levels", "trigger"):
         print(__doc__)
         sys.exit(1)
     z = Z10Light()
     try:
-        {"test": test, "wasd": wasd, "check": check, "restore": restore}[sys.argv[1]](z)
+        {"test": test, "wasd": wasd, "check": check, "restore": restore, "levels": levels, "trigger": trigger}[sys.argv[1]](z)
     finally:
         z.close()
 
