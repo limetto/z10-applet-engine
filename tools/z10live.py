@@ -33,6 +33,10 @@ Zwei einmalige Tests (je ein Speichervorgang wie beim Speichern in der App, dana
               Zahlenreihe 1..0  = 01 02 03 … 0A
               Q W E R T Z U I O P = 02 04 08 10 20 40 80 FF 0F F0
             → leuchten die Tasten unterschiedlich hell (oder anders)?
+            Ergebnis: alle gleich hell, nur FF (I) aus und F0 (P) schwächer
+  levels2   Feinere Werte im Bereich darüber:
+              Zahlenreihe 1..0  = F1 F2 F3 F4 F5 F6 F7 F8 F9 FA
+              Q W E R T Z U I O P = F0 E0 D0 C0 B0 A0 90 FB FC FE
   trigger   Modus Trigger, Maske nur W A S D
             → leuchten W A S D dauerhaft? Leuchten die anderen beim Drücken auf (und W A S D auch)?
 
@@ -224,22 +228,28 @@ def saved_test(z: Z10Light, mode: int, mask: bytes):
 
 
 LEVEL_ROW = [KEY_TABLE.index(u) for u in (0x14, 0x1A, 0x08, 0x15, 0x17, 0x1C, 0x18, 0x0C, 0x12, 0x13)]   # Q W E R T Z(Y) U I O P
-LEVEL_VALUES = [0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0xFF, 0x0F, 0xF0]
+LEVEL_SETS = {
+    "levels": ([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A],
+               [0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0xFF, 0x0F, 0xF0]),
+    "levels2": ([0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA],
+                [0xF0, 0xE0, 0xD0, 0xC0, 0xB0, 0xA0, 0x90, 0xFB, 0xFC, 0xFE]),
+}
 
 
-def levels(z: Z10Light):
+def levels(z: Z10Light, which: str = "levels"):
+    numbers, letters = LEVEL_SETS[which]
     m = bytearray(256)
-    for i, p in enumerate(NUMBER_ROW):
-        m[p] = i + 1
-    for p, v in zip(LEVEL_ROW, LEVEL_VALUES):
+    for p, v in zip(NUMBER_ROW, numbers):
+        m[p] = v
+    for p, v in zip(LEVEL_ROW, letters):
         m[p] = v
     print("Customize mit Maskenwerten über 1:")
-    print("  " + "  ".join(f"{key_name(p)}={i + 1:02X}" for i, p in enumerate(NUMBER_ROW)))
-    print("  " + "  ".join(f"{key_name(p)}={v:02X}" for p, v in zip(LEVEL_ROW, LEVEL_VALUES)))
+    print("  " + "  ".join(f"{key_name(p)}={v:02X}" for p, v in zip(NUMBER_ROW, numbers)))
+    print("  " + "  ".join(f"{key_name(p)}={v:02X}" for p, v in zip(LEVEL_ROW, letters)))
     saved_test(z, 1, bytes(m))
     back = z.read_mask(z.status()[2])
     print("Zurückgelesen:", " ".join(f"{key_name(p)}={back[p]:02X}" for p in NUMBER_ROW + LEVEL_ROW))
-    print("\nBitte ansehen: Sind 1 → 0 bzw. Q → P unterschiedlich hell? Leuchten einige gar nicht oder blinken?")
+    print("\nBitte ansehen: Sind 1 → 0 bzw. Q → P unterschiedlich hell? Leuchten einige gar nicht, blinken oder pulsieren?")
     print("Danach:  python z10live.py restore")
 
 
@@ -286,12 +296,16 @@ def restore(z: Z10Light):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "wasd", "check", "restore", "levels", "trigger"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "wasd", "check", "restore", "levels", "levels2", "trigger"):
         print(__doc__)
         sys.exit(1)
     z = Z10Light()
     try:
-        {"test": test, "wasd": wasd, "check": check, "restore": restore, "levels": levels, "trigger": trigger}[sys.argv[1]](z)
+        cmd = sys.argv[1]
+        if cmd in LEVEL_SETS:
+            levels(z, cmd)
+        else:
+            {"test": test, "wasd": wasd, "check": check, "restore": restore, "trigger": trigger}[cmd](z)
     finally:
         z.close()
 
