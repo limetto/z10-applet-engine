@@ -37,8 +37,8 @@ Zwei einmalige Tests (je ein Speichervorgang wie beim Speichern in der App, dana
   levels2   Feinere Werte im Bereich darüber:
               Zahlenreihe 1..0  = F1 F2 F3 F4 F5 F6 F7 F8 F9 FA
               Q W E R T Z U I O P = F0 E0 D0 C0 B0 A0 90 FB FC FE
-  trigger   Modus Trigger, Maske nur W A S D
-            → leuchten W A S D dauerhaft? Leuchten die anderen beim Drücken auf (und W A S D auch)?
+  trigger   Modus Trigger, Maske: alle Tasten F0 (schwach), W A S D 01 (voll)
+            → leuchtet die Maske im Trigger-Modus als Grundlicht? Leuchten Tasten beim Drücken voll auf?
 
 Vorher EVGA Unleash UND die Z10 Applet Engine beenden. Liegt im selben Ordner wie z10light.py.
 Abhängigkeit:  pip install hidapi
@@ -48,7 +48,7 @@ import os
 import sys
 import time
 
-from z10light import KEY_TABLE, Z10Light, key_name, describe_block
+from z10light import KEY_TABLE, UNLEASH_ALL, POS_ISO_HASH, POS_ISO_LTGT, Z10Light, key_name, describe_block
 
 STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "z10live_state.json")
 
@@ -254,11 +254,16 @@ def levels(z: Z10Light, which: str = "levels"):
 
 
 def trigger(z: Z10Light):
-    print("Modus Trigger, Maske nur W A S D …")
-    saved_test(z, 2, mask_of(WASD))
+    m = bytearray(256)
+    for p in set(UNLEASH_ALL) | {POS_ISO_LTGT, POS_ISO_HASH}:
+        m[p] = 0xF0
+    for p in WASD:
+        m[p] = 0x01
+    print("Modus Trigger, Maske: alle Tasten schwach (F0), W A S D voll (01) …")
+    saved_test(z, 2, bytes(m))
     print("\nBitte ansehen und ausprobieren:")
-    print("  - Leuchten W A S D dauerhaft (ohne zu drücken)?")
-    print("  - Leuchten andere Tasten beim Drücken auf? Und W A S D beim Drücken?")
+    print("  - Leuchtet ohne Drücken etwas? (alle schwach, W A S D hell – oder gar nichts?)")
+    print("  - Was passiert beim Drücken einer Taste (z. B. J) und von W?")
     print("Danach:  python z10live.py restore")
 
 
