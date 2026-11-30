@@ -21,6 +21,8 @@ Danach „check“: Tastatur ab- und wieder anstecken, dann  python z10live.py c
 
 Befehle:
   test      der Test oben (Profil muss im Modus „Customize“ = Tastenauswahl sein)
+  wasd      nur W A S D live setzen (10 P, ohne Speichern) und beenden – dann OHNE Zurücksetzen ab-/anstecken:
+            leuchtet danach wieder die alte Auswahl, landet „10 P“ nicht im Flash
   check     nach dem Ab-/Anstecken: wurde etwas dauerhaft gespeichert?
   restore   ursprüngliche Maske mit der vollen Unleash-Sequenz (inkl. Speichern) zurückschreiben
 
@@ -179,6 +181,20 @@ def test(z: Z10Light):
     print("Und kurz notieren: Leuchtet nach dem Anstecken die alte Auswahl oder W A S D bzw. eine Zahl?")
 
 
+def wasd(z: Z10Light):
+    profile = z.status()[2]
+    if not os.path.exists(STATE):
+        with open(STATE, "w") as f:
+            json.dump({"profile": profile, "mask": z.read_mask(profile).hex(), "block": z.read_block(profile).hex()}, f, indent=1)
+        print(f"Ausgangszustand gesichert: {STATE}")
+    send_a(z, profile, mask_of(WASD), b"")
+    time.sleep(0.5)
+    alive(z)
+    print("Jetzt sollten nur W A S D leuchten. Bitte OHNE weiteren Befehl ab- und wieder anstecken.")
+    print("  alte Auswahl leuchtet  → nichts gespeichert, Live-Effekte sind unbedenklich")
+    print("  nur W A S D leuchtet   → 10 P wird gespeichert; dann  python z10live.py restore")
+
+
 def check(z: Z10Light):
     if not os.path.exists(STATE):
         sys.exit("Kein gesicherter Ausgangszustand – erst „test“ ausführen.")
@@ -211,12 +227,12 @@ def restore(z: Z10Light):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "check", "restore"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("test", "wasd", "check", "restore"):
         print(__doc__)
         sys.exit(1)
     z = Z10Light()
     try:
-        {"test": test, "check": check, "restore": restore}[sys.argv[1]](z)
+        {"test": test, "wasd": wasd, "check": check, "restore": restore}[sys.argv[1]](z)
     finally:
         z.close()
 
