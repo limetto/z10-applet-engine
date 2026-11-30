@@ -111,7 +111,6 @@
  "Blau": "Blue",
  "Farbe in alle fünf Profile schreiben (sonst nur ins aktive)": "Write the colour to all five profiles (otherwise only the active one)",
  "Tastenauswahl": "Key selection",
- "Klick auf eine Taste schaltet sie an oder aus, Gruppen schalten alle Tasten der Gruppe um. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein.": "Click a key to switch it on or off; groups toggle all keys of the group. Dashed keys have no LED. The layout of the graphic is set under “Options”.",
  "Die Einstellungen werden wie bei EVGA Unleash dauerhaft im aktiven Profil der Tastatur gespeichert. Während des Schreibens steht die Anzeige kurz still. Änderungen hier wirken erst nach „Auf Tastatur schreiben“.": "Like EVGA Unleash, the settings are stored permanently in the keyboard's active profile. The display pauses briefly while writing. Changes here only take effect after “Write to keyboard”.",
  "Z10 Applet Engine": "Z10 Applet Engine",
  "Display freigeben": "Release display",
@@ -452,5 +451,11 @@
  "Nur zeigen, wenn Medien laufen": "Only show while media is playing",
  "Beim automatischen Durchwechseln überspringen, solange nichts abgespielt wird": "Skip during automatic cycling while nothing is playing",
  "Medienwiedergabe (Titel, Interpret, Fortschritt)": "Media playback (title, artist, progress)",
- "Programm": "App"
+ "Programm": "App",
+ "Helligkeit für Klicks:": "Brightness for clicks:",
+ "Auf diese Stufe werden angeklickte Tasten und Gruppen gesetzt. So leuchten z. B. alle Tasten schwach und einzelne voll.": "Clicked keys and groups are set to this level, e.g. all keys dim and a few at full brightness.",
+ "Voll": "Full",
+ "Stufe {0}": "Level {0}",
+ "Stufe {0} (am dunkelsten)": "Level {0} (dimmest)",
+ "Klick auf eine Taste setzt sie auf die gewählte Helligkeit; hat sie die schon, wird sie ausgeschaltet. Gruppen setzen alle Tasten der Gruppe. Die Stufen pro Taste wirken nur beim Effekt „Ausgewählte Tasten“ und kommen zur Gesamthelligkeit oben dazu. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein.": "Clicking a key sets it to the chosen brightness; if it already has it, the key is switched off. Groups set all keys of the group. Per-key levels only apply to the “Selected keys” effect and are combined with the overall brightness above. Dashed keys have no LED. Set the layout of the picture under “Options”."
 }

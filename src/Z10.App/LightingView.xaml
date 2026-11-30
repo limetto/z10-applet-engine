@@ -87,12 +87,17 @@
             <TextBlock Text="Tastenauswahl" Style="{StaticResource H2}" Margin="0"/>
           </DockPanel>
           <TextBlock x:Name="ModeHint" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
+          <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+            <TextBlock Text="Helligkeit für Klicks:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="LevelBox" Width="190" SelectionChanged="Level_Changed"
+                      ToolTip="Auf diese Stufe werden angeklickte Tasten und Gruppen gesetzt. So leuchten z. B. alle Tasten schwach und einzelne voll."/>
+          </StackPanel>
           <WrapPanel x:Name="GroupPanel" Margin="0,12,0,0"/>
           <Viewbox Stretch="Uniform" MaxHeight="360" Margin="0,16,0,0" HorizontalAlignment="Left">
             <Canvas x:Name="KeyCanvas"/>
           </Viewbox>
           <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                     Text="Klick auf eine Taste schaltet sie an oder aus, Gruppen schalten alle Tasten der Gruppe um. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein."/>
+                     Text="Klick auf eine Taste setzt sie auf die gewählte Helligkeit; hat sie die schon, wird sie ausgeschaltet. Gruppen setzen alle Tasten der Gruppe. Die Stufen pro Taste wirken nur beim Effekt „Ausgewählte Tasten“ und kommen zur Gesamthelligkeit oben dazu. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein."/>
         </StackPanel>
       </Border>
 

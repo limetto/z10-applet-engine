@@ -84,7 +84,7 @@ Aus USBPcap-Mitschnitten von EVGA Unleash. Alle Befehle sind Feature-Reports 7 (
 |---|---|---|
 | `81` | GET | Status: `07 81 <aktives Profil> 00 00 01` |
 | `01 P` | SET | Profil P öffnen; allein gesendet wechselt es auch das aktive Profil (siehe unten) |
-| `10 P` + 256 Byte | SET | Tastenmaske, 1 Byte pro Position (01 = an), nur im Modus „Customize“ wirksam |
+| `10 P` + 256 Byte | SET | Tastenmaske, 1 Byte pro Position (siehe unten), nur im Modus „Customize“ wirksam; sofort sichtbar und auch ohne `12` dauerhaft gespeichert |
 | `82 n` | GET | Profilblock n (1..5) lesen |
 | `02 n` + 256 Byte | SET | Profilblock n schreiben |
 | `03 P` + 256 Byte | SET | Tastenbelegung Position → HID-Code; 0..127 normale Ebene, 128..255 Fn-Ebene |
@@ -126,6 +126,11 @@ Profilblock (Nutzdaten, einer pro Profil 1..5, laut `hid.exe` und am Gerät gepr
 Ein einzelnes `02 n` ohne `12` ändert die Displayfarbe sofort (so blinkt Unleash das Display rot/blau) – und die
 Farbe ist auch nach dem Abstecken noch da. `02` landet also im nichtflüchtigen Speicher; für laufend wechselnde
 Farben ist das ungeeignet. Unbekannte Bytes werden unverändert zurückgeschrieben.
+
+Maskenwerte (durch Tests ermittelt; Unleash schreibt immer nur `01`): `00` und `FF` = aus, `01`..`8F` = volle
+Helligkeit, ab `90` dimmt das obere Halbbyte die Taste: `9x` am hellsten … `Fx` am dunkelsten – 7 Stufen pro Taste,
+zusätzlich zur Helligkeit des Profils. Im Trigger-Modus wird die Maske nicht beachtet. Weil schon `10 P` allein
+dauerhaft gespeichert wird (nach dem Abstecken noch da), eignet sich die Maske nicht für Live-Effekte.
 
 Tastenpositionen: Die Tabelle von `03` ordnet jeder Position (0..127) einen HID-Code zu, darüber ist die Maske
 entschlüsselt (Q = 8, W = 16, A = 10, S = 18, D = 26, Fn = 120 mit Code 0xAD, E-Tasten = 73, 74, 76, 78, 80, 125, 127 mit

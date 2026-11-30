@@ -84,7 +84,7 @@ From USBPcap captures of EVGA Unleash. All commands are feature reports 7 (264 b
 |---|---|---|
 | `81` | GET | status: `07 81 <active profile> 00 00 01` |
 | `01 P` | SET | open profile P; on its own it also switches the active profile (see below) |
-| `10 P` + 256 bytes | SET | key mask, 1 byte per position (01 = on), only effective in "Customize" mode |
+| `10 P` + 256 bytes | SET | key mask, 1 byte per position (see below), only effective in "Customize" mode; takes effect immediately and is stored permanently even without `12` |
 | `82 n` | GET | read profile block n (1..5) |
 | `02 n` + 256 bytes | SET | write profile block n |
 | `03 P` + 256 bytes | SET | key assignment position → HID code; 0..127 normal layer, 128..255 Fn layer |
@@ -125,6 +125,11 @@ Profile block (payload, one per profile 1..5, according to `hid.exe` and verifie
 A single `02 n` without `12` changes the display colour immediately (this is how Unleash flashes the display red/blue) – and the
 colour is still there after unplugging. So `02` ends up in non-volatile memory; it is not suitable for constantly changing
 colours. Unknown bytes are written back unchanged.
+
+Mask values (found by testing; Unleash only ever writes `01`): `00` and `FF` = off, `01`..`8F` = full brightness,
+from `90` the upper nibble dims the key: `9x` brightest … `Fx` dimmest – 7 levels per key on top of the profile
+brightness. In Trigger mode the mask is ignored. Because `10 P` alone already ends up in non-volatile memory
+(still there after unplugging), the mask is not suitable for live effects.
 
 Key positions: The table from `03` assigns an HID code to each position (0..127), which is how the mask was
 decoded (Q = 8, W = 16, A = 10, S = 18, D = 26, Fn = 120 with code 0xAD, E-keys = 73, 74, 76, 78, 80, 125, 127 with

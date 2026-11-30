@@ -874,6 +874,24 @@ var tests = new List<(string Name, Action Body)>
 
         // Farbkorrektur: Grün und Blau werden mit halber Stärke gesendet
         SeqB(new byte[] { 0xFF, 0x7F, 0x7F }, Z10Lighting.ToDevice(new byte[] { 255, 255, 255 }));
+
+        // Helligkeit pro Taste
+        Eq((byte)0x01, Z10Lighting.MaskValue(8));
+        Eq((byte)0x90, Z10Lighting.MaskValue(7));
+        Eq((byte)0xF0, Z10Lighting.MaskValue(1));
+        Eq((byte)0x00, Z10Lighting.MaskValue(0));
+        for (int l = 0; l <= 8; l++) Eq(l, Z10Lighting.LevelOfMask(Z10Lighting.MaskValue(l)));
+        Eq(0, Z10Lighting.LevelOfMask(0xFF));
+        Eq(8, Z10Lighting.LevelOfMask(0x0F));
+        Eq(1, Z10Lighting.LevelOfMask(0xFA));
+        var lv = new LightingConfig { Effect = LightingEffect.Customize, Brightness = 5 };
+        lv.SetLevel(8, 8); lv.SetLevel(10, 3); lv.SetLevel(16, 1);
+        var written = Z10Lighting.Write(dev, lv);
+        Eq((byte)0x01, written.Mask[8]); Eq((byte)0xD0, written.Mask[10]); Eq((byte)0xF0, written.Mask[16]);
+        var back = written.ToConfig();
+        Eq(3, back.LevelOf(10)); Eq(8, back.LevelOf(8)); Eq(1, back.LevelOf(16)); Eq(0, back.LevelOf(18));
+        back.SetLevel(10, 0);
+        Eq(0, back.LevelOf(10)); False(back.KeyLevels.ContainsKey(10), "Stufe bleibt nach Ausschalten stehen");
         SeqB(new byte[] { 0xFF, 0x7F, 0x00 }, Z10Lighting.ToDevice(new byte[] { 255, 255, 0 }));
         SeqB(new byte[] { 255, 255, 255 }, Z10Lighting.FromDevice(new byte[] { 0xFF, 0x7F, 0x7F }));
 

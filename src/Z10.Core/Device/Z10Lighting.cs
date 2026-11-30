@@ -29,6 +29,30 @@ public sealed class LightingConfig
     /// <summary>Tastenpositionen (0..127) für <see cref="LightingEffect.Customize"/>.</summary>
     public List<int> Keys { get; set; } = new();
 
+    /// <summary>
+    /// Helligkeitsstufe einzelner Tasten 1..7 (1 = am dunkelsten); fehlende Tasten leuchten voll (Stufe 8).
+    /// Wirkt nur bei <see cref="LightingEffect.Customize"/>.
+    /// </summary>
+    public Dictionary<int, int> KeyLevels { get; set; } = new();
+
+    /// <summary>Stufe einer Taste: 0 = aus, 1..8 (8 = voll).</summary>
+    public int LevelOf(int position) =>
+        !Keys.Contains(position) ? 0 : KeyLevels.TryGetValue(position, out var l) && l is >= 1 and < Z10Lighting.FullLevel ? l : Z10Lighting.FullLevel;
+
+    /// <summary>Stufe einer Taste setzen (0 = aus).</summary>
+    public void SetLevel(int position, int level)
+    {
+        if (level <= 0)
+        {
+            Keys.Remove(position);
+            KeyLevels.Remove(position);
+            return;
+        }
+        if (!Keys.Contains(position)) { Keys.Add(position); Keys.Sort(); }
+        if (level >= Z10Lighting.FullLevel) KeyLevels.Remove(position);
+        else KeyLevels[position] = level;
+    }
+
     /// <summary>Farbe der Displaybeleuchtung als "#RRGGBB"; null = unverändert lassen.</summary>
     public string? DisplayColor { get; set; }
 
@@ -38,7 +62,7 @@ public sealed class LightingConfig
     public LightingConfig Clone() => new()
     {
         Effect = Effect, Brightness = Brightness, Keys = Keys.ToList(), DisplayColor = DisplayColor,
-        ColorAllProfiles = ColorAllProfiles,
+        ColorAllProfiles = ColorAllProfiles, KeyLevels = new Dictionary<int, int>(KeyLevels),
     };
 }
 
@@ -63,7 +87,9 @@ public sealed class LightingState
     /// <summary>Übersetzt den gelesenen Zustand in die Einstellungen der Oberfläche.</summary>
     public LightingConfig ToConfig()
     {
-        var keys = Enumerable.Range(0, Z10Lighting.Positions).Where(i => Mask[i] != 0).ToList();
+        var keys = Enumerable.Range(0, Z10Lighting.Positions).Where(i => Z10Lighting.LevelOfMask(Mask[i]) > 0).ToList();
+        var levels = keys.Select(i => (i, l: Z10Lighting.LevelOfMask(Mask[i]))).Where(x => x.l < Z10Lighting.FullLevel)
+                         .ToDictionary(x => x.i, x => x.l);
         var effect = Brightness == 0 ? LightingEffect.Off : Mode switch
         {
             Z10Lighting.ModeCustomize => LightingEffect.Customize,
@@ -73,7 +99,7 @@ public sealed class LightingState
         };
         return new LightingConfig
         {
-            Effect = effect, Brightness = Brightness == 0 ? 5 : Brightness, Keys = keys, DisplayColor = DisplayColor,
+            Effect = effect, Brightness = Brightness == 0 ? 5 : Brightness, Keys = keys, KeyLevels = levels, DisplayColor = DisplayColor,
         };
     }
 }
@@ -84,7 +110,7 @@ public sealed class LightingState
 /// Alle Befehle: Feature-Report 7 (264 Byte), Nutzdaten ab Byte 8. Unleash schreibt in dieser Reihenfolge:
 ///   81        Status lesen (GET)  → 07 81 &lt;aktives Profil&gt; 00 00 01
 ///   01 P      Profil P öffnen
-///   10 P      Tastenmaske, 1 Byte pro Position (01 = an)
+///   10 P      Tastenmaske, 1 Byte pro Position (00/FF aus, 01..8F voll, 9x..Fx gedimmt)
 ///   82 n/02 n Profilblöcke 1..5 lesen (GET) und zurückschreiben
 ///   81 …      Status pollen, bis die Tastatur fertig ist
 ///   03 P      Tastenbelegung Position → HID-Code (immer dieselbe Tabelle)
@@ -186,10 +212,32 @@ public static class Z10Lighting
 
         progress?.Report(L("Prüfe …"));
         var state = Read(dev);
-        if (!state.Mask.AsSpan(0, Positions).SequenceEqual(mask.AsSpan(0, Positions)))
+        if (!Enumerable.Range(0, Positions).All(i => LevelOfMask(state.Mask[i]) == LevelOfMask(mask[i])))
             throw new IOException(L("Die Tastatur hat die Tastenauswahl nicht übernommen."));
         return state;
     }
+
+    /// <summary>Volle Helligkeit einer Taste; darunter 7 Dimmstufen.</summary>
+    public const int FullLevel = 8;
+
+    /// <summary>
+    /// Maskenwert einer Stufe. Am Gerät ermittelt (Unleash schreibt nur 01): 00 und FF = aus, 01..8F = voll,
+    /// danach zählt das obere Halbbyte: 9x am hellsten … Fx am dunkelsten.
+    /// </summary>
+    public static byte MaskValue(int level) => level switch
+    {
+        <= 0 => 0,
+        >= FullLevel => 1,
+        _ => (byte)((8 + FullLevel - level) << 4),   // 7 → 0x90, 1 → 0xF0
+    };
+
+    /// <summary>Stufe eines Maskenwerts: 0 = aus, 1..8.</summary>
+    public static int LevelOfMask(byte v) => v switch
+    {
+        0 or 0xFF => 0,
+        < 0x90 => FullLevel,
+        _ => FullLevel - ((v >> 4) - 8),
+    };
 
     /// <summary>Aktives Profil (1..5) aus dem Status lesen. Dauert ca. 0,55 s.</summary>
     public static int ReadActiveProfile(IZ10Device dev)
@@ -268,7 +316,7 @@ public static class Z10Lighting
     {
         var mask = new byte[256];
         foreach (var p in config.Keys)
-            if (p is >= 0 and < Positions) mask[p] = 1;
+            if (p is >= 0 and < Positions) mask[p] = MaskValue(config.LevelOf(p));
         return mask;
     }
 

@@ -62,6 +62,7 @@ public partial class LightingView : UserControl
         UiTranslator.Apply(this);
 
         foreach (var (_, name) in Effects) EffectBox.Items.Add(name);
+        BuildLevelBox();
         BuildGroupButtons();
         state.Engine.ProfileChanged += p => Dispatcher.BeginInvoke(() =>
         {
@@ -116,6 +117,25 @@ public partial class LightingView : UserControl
     /// </summary>
     public void OnShown() { }
 
+    /// <summary>Stufe, auf die angeklickte Tasten gesetzt werden (8 = voll).</summary>
+    private int _brush = Z10Lighting.FullLevel;
+
+    private void BuildLevelBox()
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        LevelBox.Items.Clear();
+        for (int l = Z10Lighting.FullLevel; l >= 1; l--)
+            LevelBox.Items.Add(l == Z10Lighting.FullLevel ? L("Voll") : l == 1 ? L("Stufe {0} (am dunkelsten)", l) : L("Stufe {0}", l));
+        LevelBox.SelectedIndex = Z10Lighting.FullLevel - _brush;
+        _loading = wasLoading;
+    }
+
+    private void Level_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LevelBox.SelectedIndex >= 0) _brush = Z10Lighting.FullLevel - LevelBox.SelectedIndex;
+    }
+
     private void BuildGroupButtons()
     {
         GroupPanel.Children.Clear();
@@ -126,10 +146,13 @@ public partial class LightingView : UserControl
             GroupPanel.Children.Add(b);
         }
         var none = new Button { Content = L("Keine"), Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(12, 6, 12, 6) };
-        none.Click += (_, _) => SetKeys(Array.Empty<int>());
+        none.Click += (_, _) => EditKeys(c => { c.Keys.Clear(); c.KeyLevels.Clear(); });
         GroupPanel.Children.Add(none);
         var invert = new Button { Content = L("Umkehren"), Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(12, 6, 12, 6) };
-        invert.Click += (_, _) => SetKeys(Z10KeyLayout.AllLit.Except(_config.Keys));
+        invert.Click += (_, _) => EditKeys(c =>
+        {
+            foreach (var p in Z10KeyLayout.AllLit) c.SetLevel(p, c.LevelOf(p) > 0 ? 0 : _brush);
+        });
         GroupPanel.Children.Add(invert);
     }
 
@@ -197,13 +220,14 @@ public partial class LightingView : UserControl
         var selected = _config.Keys.ToHashSet();
         foreach (var (pos, border) in _keys)
         {
-            bool on = _config.Effect switch
+            int level = _config.Effect switch
             {
-                LightingEffect.Off => false,
-                LightingEffect.Customize => selected.Contains(pos),
-                _ => true,
+                LightingEffect.Off => 0,
+                LightingEffect.Customize => _config.LevelOf(pos),
+                _ => Z10Lighting.FullLevel,
             };
-            border.Background = on ? KeyOn : KeyOff;
+            bool on = level > 0;
+            border.Background = on ? LevelBrush(level) : KeyOff;
             ((TextBlock)border.Child).Foreground = on ? KeyOnText : KeyOffText;
             // außerhalb von "Ausgewählte Tasten" die gespeicherte Auswahl andeuten
             border.BorderBrush = !custom && selected.Contains(pos) ? Brushes.White : KeyLine;
@@ -214,7 +238,7 @@ public partial class LightingView : UserControl
             ? L("Nur die ausgewählten Tasten leuchten.")
             : L("Die Auswahl wirkt nur beim Effekt „Ausgewählte Tasten“ (weiß umrandet). Ein Klick auf eine Taste wechselt dorthin.");
         ReadButton.IsEnabled = WriteButton.IsEnabled = !_busy;
-        EffectBox.IsEnabled = GroupPanel.IsEnabled = KeyCanvas.IsEnabled = !_busy;
+        EffectBox.IsEnabled = GroupPanel.IsEnabled = KeyCanvas.IsEnabled = LevelBox.IsEnabled = !_busy;
         RSlider.IsEnabled = GSlider.IsEnabled = BSlider.IsEnabled = HexBox.IsEnabled = PresetPanel.IsEnabled = !_busy;
         WriteButton.Content = L("Auf Tastatur schreiben") + (_dirty ? " •" : "");
     }
@@ -325,27 +349,41 @@ public partial class LightingView : UserControl
         Changed();
     }
 
+    /// <summary>Farbe einer Taste je Stufe: von gedimmt bis voll.</summary>
+    private static readonly Brush[] LevelBrushes = Enumerable.Range(0, Z10Lighting.FullLevel + 1).Select(l =>
+    {
+        var on = ((SolidColorBrush)KeyOn).Color;
+        var off = ((SolidColorBrush)KeyOff).Color;
+        double t = l <= 0 ? 0 : 0.3 + 0.7 * (l - 1) / (Z10Lighting.FullLevel - 1);
+        byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * t);
+        Brush b = new SolidColorBrush(Color.FromRgb(Mix(off.R, on.R), Mix(off.G, on.G), Mix(off.B, on.B)));
+        b.Freeze();
+        return b;
+    }).ToArray();
+
+    private static Brush LevelBrush(int level) => LevelBrushes[Math.Clamp(level, 0, Z10Lighting.FullLevel)];
+
     private void Key_Click(object sender, MouseButtonEventArgs e)
     {
         if (_busy || sender is not Border { Tag: KeyDef k }) return;
-        var set = _config.Keys.ToHashSet();
-        if (!set.Remove(k.Position)) set.Add(k.Position);
-        SetKeys(set);
+        // Taste hat schon die gewählte Stufe → aus, sonst auf die Stufe setzen
+        EditKeys(c => c.SetLevel(k.Position, c.LevelOf(k.Position) == _brush ? 0 : _brush));
     }
 
     private void Group_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: KeyGroup g }) return;
-        var set = _config.Keys.ToHashSet();
-        // Gruppe komplett an → aus, sonst alle der Gruppe an
-        if (g.Positions.All(set.Contains)) set.ExceptWith(g.Positions);
-        else set.UnionWith(g.Positions);
-        SetKeys(set);
+        var keys = g.Positions.Where(Z10KeyLayout.AllLit.Contains).ToList();
+        // Gruppe komplett auf der gewählten Stufe → aus, sonst alle auf die Stufe
+        bool all = keys.All(p => _config.LevelOf(p) == _brush);
+        EditKeys(c => { foreach (var p in keys) c.SetLevel(p, all ? 0 : _brush); });
     }
 
-    private void SetKeys(IEnumerable<int> keys)
+    private void EditKeys(Action<LightingConfig> edit)
     {
-        _config.Keys = keys.Where(Z10KeyLayout.AllLit.Contains).Distinct().OrderBy(p => p).ToList();
+        edit(_config);
+        _config.Keys = _config.Keys.Where(Z10KeyLayout.AllLit.Contains).Distinct().OrderBy(p => p).ToList();
+        foreach (var p in _config.KeyLevels.Keys.Where(p => !_config.Keys.Contains(p)).ToList()) _config.KeyLevels.Remove(p);
         if (_config.Effect != LightingEffect.Customize)
         {
             _config.Effect = LightingEffect.Customize;
@@ -414,7 +452,11 @@ public partial class LightingView : UserControl
         _config.Effect = read.Effect;
         _config.Brightness = read.Brightness;
         // Leere Maske (z. B. nach "alle Tasten") nicht übernehmen, damit die eigene Auswahl erhalten bleibt
-        if (read.Keys.Count > 0 || read.Effect == LightingEffect.Customize) _config.Keys = read.Keys;
+        if (read.Keys.Count > 0 || read.Effect == LightingEffect.Customize)
+        {
+            _config.Keys = read.Keys;
+            _config.KeyLevels = read.KeyLevels;
+        }
         _config.DisplayColor = read.DisplayColor;
         LcdImage.SetColor(_config.DisplayColor);
         _state.Settings.Lighting = _config.Clone();
