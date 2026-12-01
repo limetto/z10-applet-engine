@@ -91,6 +91,15 @@ public abstract class Widget
 
     public WarnRule? Warn { get; set; }
 
+    /// <summary>Sensor-Bausteine: ganz ausblenden, wenn der eigene Sensor keinen Wert hat (statt „--“).</summary>
+    public bool HideWhenUnavailable { get; set; }
+
+    /// <summary>
+    /// Nur zeichnen, wenn dieser Sensor (oder diese Formel) einen Wert hat; leer = immer. Damit lassen sich
+    /// z. B. Beschriftung und Symbol zu einem FPS-Wert mit ausblenden.
+    /// </summary>
+    public string VisibleIfSensor { get; set; } = "";
+
     [JsonIgnore]
     public abstract string KindName { get; }
 

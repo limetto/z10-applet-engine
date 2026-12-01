@@ -210,6 +210,25 @@ var tests = new List<(string Name, Action Body)>
         }
     }),
 
+    ("Ausblenden ohne Sensorwert", () =>
+    {
+        var src = new StaticSensorSource(new[] { new SensorInfo("/rtss/fps", "RTSS", "rtss", "Framerate", "Framerate", "FPS", null),
+                                                 new SensorInfo("/cpu/load", "CPU", "cpu", "Last", "Load", "%", 42) });
+        var r = new AppletRenderer(PixelTextRasterizer.Instance, src, new SensorHistory());
+        var label = new TextWidget { Text = "FPS", X = 0, Y = 0, W = 20, VisibleIfSensor = "/rtss/fps" };
+        var value = new SensorWidget { Sensor = "/rtss/fps", X = 30, Y = 0, W = 30, HideWhenUnavailable = true };
+        var dashes = new SensorWidget { Sensor = "/rtss/fps", X = 0, Y = 10, W = 30 };
+        var cpu = new SensorWidget { Sensor = "/cpu/load", X = 0, Y = 20, W = 30, HideWhenUnavailable = true, VisibleIfSensor = "/cpu/load" };
+        var fb = new Framebuffer();
+        r.Render(new Applet { Widgets = { label, value, dashes, cpu } }, fb, DateTime.Now);
+        bool Any(int y0, int y1, int x0, int x1) { for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) if (fb[x, y]) return true; return false; }
+        False(Any(0, 8, 0, 160), "FPS-Zeile sollte leer sein");
+        True(Any(10, 18, 0, 30), "ohne Option bleibt „--“");
+        True(Any(20, 28, 0, 30), "CPU mit Wert sollte sichtbar sein");
+        False(r.IsVisible(value), "IsVisible");
+        True(r.IsVisible(cpu), "IsVisible CPU");
+    }),
+
     ("Medien: Position hochzählen, Texte, App-Namen", () =>
     {
         var t0 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);

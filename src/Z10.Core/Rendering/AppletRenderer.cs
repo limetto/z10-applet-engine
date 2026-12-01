@@ -71,6 +71,7 @@ public sealed class AppletRenderer
         for (int index = 0; index < applet.Widgets.Count; index++)
         {
             var w = applet.Widgets[index];
+            if (!IsVisible(w)) continue;
             _drawKey = applet.Id + "/" + index;
             // Normal direkt zeichnen, sonst auf eigener Ebene und dann pixelweise verrechnen
             var target = w.Blend == BlendMode.Normal ? fb : new Framebuffer();
@@ -91,9 +92,19 @@ public sealed class AppletRenderer
         }
     }
 
+    /// <summary>Wird der Baustein gerade gezeichnet? (Ausblenden, wenn ein Sensor keinen Wert hat.)</summary>
+    public bool IsVisible(Widget w)
+    {
+        if (w.HideWhenUnavailable && w is ISensorWidget sw && !string.IsNullOrWhiteSpace(sw.Sensor) && _sensors.GetValue(sw.Sensor) is null)
+            return false;
+        if (!string.IsNullOrWhiteSpace(w.VisibleIfSensor) && _sensors.GetValue(w.VisibleIfSensor.Trim()) is null)
+            return false;
+        return true;
+    }
+
     /// <summary>Ist in diesem Applet gerade ein Warnwert aktiv?</summary>
     public bool HasWarning(Applet applet) =>
-        applet.Widgets.Any(w => w.Warn is not null && w is ISensorWidget sw && w.Warn.IsTriggered(ValueOf(sw)));
+        applet.Widgets.Any(w => w.Warn is not null && w is ISensorWidget sw && IsVisible(w) && w.Warn.IsTriggered(ValueOf(sw)));
 
     private void Draw(Widget w, Framebuffer fb, DateTime now)
     {

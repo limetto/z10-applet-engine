@@ -457,5 +457,8 @@
  "Voll": "Full",
  "Stufe {0}": "Level {0}",
  "Stufe {0} (am dunkelsten)": "Level {0} (dimmest)",
- "Klick auf eine Taste setzt sie auf die gewählte Helligkeit; hat sie die schon, wird sie ausgeschaltet. Gruppen setzen alle Tasten der Gruppe. Die Stufen pro Taste wirken nur beim Effekt „Ausgewählte Tasten“ und kommen zur Gesamthelligkeit oben dazu. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein.": "Clicking a key sets it to the chosen brightness; if it already has it, the key is switched off. Groups set all keys of the group. Per-key levels only apply to the “Selected keys” effect and are combined with the overall brightness above. Dashed keys have no LED. Set the layout of the picture under “Options”."
+ "Klick auf eine Taste setzt sie auf die gewählte Helligkeit; hat sie die schon, wird sie ausgeschaltet. Gruppen setzen alle Tasten der Gruppe. Die Stufen pro Taste wirken nur beim Effekt „Ausgewählte Tasten“ und kommen zur Gesamthelligkeit oben dazu. Gestrichelte Tasten haben keine LED. Das Layout der Grafik stellst du unter „Optionen“ ein.": "Clicking a key sets it to the chosen brightness; if it already has it, the key is switched off. Groups set all keys of the group. Per-key levels only apply to the “Selected keys” effect and are combined with the overall brightness above. Dashed keys have no LED. Set the layout of the picture under “Options”.",
+ "Sichtbarkeit": "Visibility",
+ "Ausblenden, wenn der Sensor keinen Wert hat (statt „--“)": "Hide when the sensor has no value (instead of “--”)",
+ "Nur zeigen, wenn dieser Sensor einen Wert hat (leer = immer), z. B. die Beschriftung „FPS“ mit /rtss/fps:": "Only show while this sensor has a value (empty = always), e.g. the label “FPS” with /rtss/fps:"
 }

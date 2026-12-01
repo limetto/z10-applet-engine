@@ -425,6 +425,24 @@ public partial class EditorView : UserControl
 
         AddCheck("Ganzen Bereich invertieren", w.Invert, v => w.Invert = v);
 
+        AddLabel("Sichtbarkeit");
+        if (w is ISensorWidget)
+            AddCheck("Ausblenden, wenn der Sensor keinen Wert hat (statt „--“)", w.HideWhenUnavailable, v => w.HideWhenUnavailable = v);
+        AddHint("Nur zeigen, wenn dieser Sensor einen Wert hat (leer = immer), z. B. die Beschriftung „FPS“ mit /rtss/fps:");
+        var vis = new ComboBox { IsEditable = true, ItemsSource = SensorChoices(), IsTextSearchEnabled = false, Text = w.VisibleIfSensor };
+        vis.ItemTemplate = SensorTemplate();
+        TextSearch.SetTextPath(vis, "Id");
+        void ApplyVis()
+        {
+            var text = (vis.Text ?? "").Trim();
+            if (text == w.VisibleIfSensor) return;
+            w.VisibleIfSensor = text;
+            Changed();
+        }
+        vis.SelectionChanged += (_, _) => Dispatcher.BeginInvoke(ApplyVis);
+        vis.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ApplyVis()));
+        PropsPanel.Children.Add(vis);
+
         if (w is ISensorWidget)
         {
             AddLabel("Warnwert");
