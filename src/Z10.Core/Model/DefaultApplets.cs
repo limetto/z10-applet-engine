@@ -41,7 +41,7 @@ public static class DefaultApplets
         Name = L("Wetter"), Order = order, DurationSeconds = 8,
         Widgets =
         {
-            new IconWidget { Name = L("Symbol"), X = 0, Y = 0, W = 8, H = 8, Icon = Icons.WeatherStatus },
+            new IconWidget { Name = L("Symbol"), X = 0, Y = 0, W = 8, H = 8, Icon = WeatherIcons.Status8 },
             new WeatherWidget { Name = L("Ort / Warnung"), X = 11, Y = 1, W = 149, H = 7, Field = Weather.WeatherField.PlaceOrAlert },
             new SensorWidget { Name = L("Temperatur"), X = 0, Y = 11, W = 76, H = 21, Sensor = Sensors.WeatherSensorSource.Temperature,
                                Format = "{value:0}°C", Style = Px(3) },

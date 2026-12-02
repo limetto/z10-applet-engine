@@ -145,7 +145,7 @@ Einrichten unter *Optionen → Wetter*: Dienst wählen, Ort suchen, fertig. Ohne
 - **Open-Meteo** – weltweit. Wetterdaten von [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0), frei für nicht-kommerzielle Nutzung.
 - **Bright Sky** – Daten des Deutschen Wetterdienstes (DWD) über [brightsky.dev](https://brightsky.dev), nur Deutschland, mit amtlichen Unwetterwarnungen.
 
-Sensoren: `/weather/temperature`, `/weather/feels`, `/weather/humidity`, `/weather/wind`, `/weather/gust`, `/weather/precipitation`, `/weather/today/max|min|rain`, `/weather/tomorrow/max|min|rain`, `/weather/hour/1..12/temperature|rain`, `/weather/alert/level` (1–4, ohne Warnung leer). Der Baustein **Wetter** zeigt Ort, Wetterlage, Höchst-/Tiefstwert, Morgen, Wind oder die Überschrift einer Warnung; das Symbol `weather` richtet sich nach der Wetterlage. Beim ersten Einrichten wird einmalig ein Applet *Wetter* ergänzt. Die Ortssuche nutzt die Geocoding-API von Open-Meteo (GeoNames).
+Sensoren: `/weather/temperature`, `/weather/feels`, `/weather/humidity`, `/weather/wind`, `/weather/gust`, `/weather/precipitation`, `/weather/today/max|min|rain`, `/weather/tomorrow/max|min|rain`, `/weather/hour/1..12/temperature|rain`, `/weather/alert/level` (1–4, ohne Warnung leer). Der Baustein **Wetter** zeigt Ort, Wetterlage, Höchst-/Tiefstwert, Morgen, Wind oder die Überschrift einer Warnung; das Symbol `weather` richtet sich nach der Wetterlage. Animierte Wettersymbole gibt es in 8 px (`rain-anim`, `sun-anim` …) und 16 px (`rain-anim-16` …); `weather-anim` und `weather-anim-16` wechseln mit der Wetterlage. Beim ersten Einrichten wird einmalig ein Applet *Wetter* ergänzt. Die Ortssuche nutzt die Geocoding-API von Open-Meteo (GeoNames).
 
 ### Formate
 

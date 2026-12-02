@@ -20,9 +20,10 @@ public sealed class AppletRenderer
 
     /// <summary>Enthält das Applet animierte Grafiken (dann häufiger neu zeichnen)?</summary>
     public bool IsAnimated(Applet applet) =>
-        Images is not null && applet.Widgets.OfType<IconWidget>().Any(i =>
-            i.Icon.StartsWith(Icons.ImagePrefix, StringComparison.OrdinalIgnoreCase)
-            && Images.Get(i.Icon[Icons.ImagePrefix.Length..])?.IsAnimated == true);
+        applet.Widgets.OfType<IconWidget>().Any(i =>
+            WeatherIcons.IsAnimatedName(i.Icon)
+            || (Images is not null && i.Icon.StartsWith(Icons.ImagePrefix, StringComparison.OrdinalIgnoreCase)
+                && Images.Get(i.Icon[Icons.ImagePrefix.Length..])?.IsAnimated == true));
 
     /// <summary>Quelle der Medienwiedergabe für Medien-Bausteine.</summary>
     public IMediaProvider? Media { get; set; }
@@ -153,6 +154,10 @@ public sealed class AppletRenderer
                     spec = Icons.ForMediaStatus(Media?.Current?.Status ?? MediaStatus.None);
                 else if (spec.Equals(Icons.WeatherStatus, StringComparison.OrdinalIgnoreCase))
                     spec = Weather?.Current is { } wr ? Icons.ForWeather(wr.Condition, wr.IsDay) : "cloud";
+                else if (spec.Equals(WeatherIcons.Status8, StringComparison.OrdinalIgnoreCase))
+                    spec = (Weather?.Current is { } w8 ? Icons.ForWeather(w8.Condition, w8.IsDay) : "cloud") + WeatherIcons.Suffix8;
+                else if (spec.Equals(WeatherIcons.Status16, StringComparison.OrdinalIgnoreCase))
+                    spec = (Weather?.Current is { } w16 ? Icons.ForWeather(w16.Condition, w16.IsDay) : "cloud") + WeatherIcons.Suffix16;
                 fb.Blit(Icons.Get(spec, Images, new DateTimeOffset(now).ToUnixTimeMilliseconds()), i.X, i.Y, i.X, i.Y, i.W, i.H);
                 break;
         }

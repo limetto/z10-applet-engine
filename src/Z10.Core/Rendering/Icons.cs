@@ -17,6 +17,8 @@ public static class Icons
         ("Audio & Medien", new[] { "speaker", "speaker-mute", "mic", "mic-mute", "headphones", "music", "play", "pause", "stop", MediaStatus }),
         ("Status", new[] { "check", "cross", "warn", "info", "bell", "lock", "unlock", "gear", "clock", "up", "down", "left", "right" }),
         ("Wetter & Haus", new[] { "sun", "moon", "cloud", "cloud-sun", "cloud-moon", "fog", "rain", "snow", "thunder", "wind", WeatherStatus, "house", "drop", "flame", "leaf", "car" }),
+        ("Wetter animiert", WeatherIcons.Names(8).ToArray()),
+        ("Wetter animiert (16 px)", WeatherIcons.Names(16).ToArray()),
         ("Sonstiges", new[] { "heart", "star", "mail", "chart", "smile", "skull", "ghost", "invader" }),
         ("Groß (16 px)", new[] { "cpu-16", "fan-16", "temp-16", "speaker-16", "z10-16" }),
     };
@@ -160,7 +162,7 @@ public static class Icons
     public static readonly IReadOnlyDictionary<string, string> BuiltIn =
         Art.ToDictionary(kv => kv.Key, kv => string.Join(" ", kv.Value.Select(RowHex)), StringComparer.OrdinalIgnoreCase);
 
-    public static bool IsBuiltIn(string name) => Art.ContainsKey(name.Trim());
+    public static bool IsBuiltIn(string name) => Art.ContainsKey(name.Trim()) || WeatherIcons.IsAnimatedName(name);
 
     /// <summary>Symbol als Einzelbild (bei Animationen das passende Bild zur Zeit <paramref name="timeMs"/>).</summary>
     public static MonoBitmap Get(string spec, ImageLibrary? images = null, long timeMs = 0)
@@ -169,6 +171,10 @@ public static class Icons
         if (spec.StartsWith(ImagePrefix, StringComparison.OrdinalIgnoreCase))
             return images?.Get(spec[ImagePrefix.Length..])?.FrameAt(timeMs) ?? Placeholder();
         if (Art.TryGetValue(spec, out var rows)) return FromArt(rows);
+        if (WeatherIcons.TryRender(spec, timeMs, out var anim)) return anim;
+        // wechselnde Symbole in der Auswahl als Vorschau
+        if (spec.Equals(WeatherIcons.Status8, StringComparison.OrdinalIgnoreCase)) return WeatherIcons.TryRender("cloud-sun-anim", timeMs, out var p8) ? p8 : Placeholder();
+        if (spec.Equals(WeatherIcons.Status16, StringComparison.OrdinalIgnoreCase)) return WeatherIcons.TryRender("cloud-sun-anim-16", timeMs, out var p16) ? p16 : Placeholder();
         return ParseHex(spec);
     }
 

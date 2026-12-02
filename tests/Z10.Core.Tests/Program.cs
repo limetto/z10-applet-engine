@@ -27,6 +27,17 @@ if (args.Length == 2 && args[0] == "--boot")
 }
 if (args.Length == 2 && args[0] == "--dump")
 {
+    {
+        // Bogen mit allen animierten Wettersymbolen: je Zeile ein Symbol, 8 Zeitpunkte
+        var names = WeatherIcons.Kinds.SelectMany(k => new[] { k + WeatherIcons.Suffix8, k + WeatherIcons.Suffix16 }).ToList();
+        var sheet = new MonoBitmap(8 * 20, names.Count * 18);
+        for (int n = 0; n < names.Count; n++)
+            for (int f = 0; f < 8; f++)
+                sheet.Blit(Icons.Get(names[n], null, f * 130), f * 20, n * 18);
+        Directory.CreateDirectory(args[1]);
+        File.WriteAllText(Path.Combine(args[1], "WetterSymbole.pbm"), $"P1\n{sheet.Width} {sheet.Height}\n" +
+            string.Join("\n", Enumerable.Range(0, sheet.Height).Select(y => string.Join(" ", Enumerable.Range(0, sheet.Width).Select(x => sheet[x, y] ? "1" : "0")))));
+    }
     Directory.CreateDirectory(args[1]);
     var demoMedia = new StaticMediaProvider { Current = new MediaInfo("Bohemian Rhapsody", "Queen", "A Night at the Opera", "Spotify",
         MediaStatus.Playing, TimeSpan.FromSeconds(83), TimeSpan.FromSeconds(354), DateTime.UtcNow) };
@@ -684,6 +695,17 @@ var tests = new List<(string Name, Action Body)>
                 True(b.CountSet() > 4, $"{n} ist leer");
             }
         True(Icons.Categories.Sum(c => c.Names.Length) >= 50, "zu wenige Symbole");
+        // animierte Wettersymbole: verschiedene Bilder über die Zeit, 8 bzw. 16 px, Renderer zeichnet schneller
+        foreach (var k in WeatherIcons.Kinds)
+            foreach (var (suffix, size) in new[] { (WeatherIcons.Suffix8, 8), (WeatherIcons.Suffix16, 16) })
+            {
+                var frames = Enumerable.Range(0, 30).Select(i => Icons.Get(k + suffix, null, i * 100)).ToList();
+                Eq(size, frames[0].Width);
+                True(frames.Skip(1).Any(f => !f.Same(frames[0])), $"{k}{suffix} bewegt sich nicht");
+            }
+        var animRenderer = new AppletRenderer(PixelTextRasterizer.Instance, StaticSensorSource.Demo(), new SensorHistory());
+        True(animRenderer.IsAnimated(new Applet { Widgets = { new IconWidget { Icon = WeatherIcons.Status16, W = 16, H = 16 } } }), "nicht als animiert erkannt");
+        False(animRenderer.IsAnimated(new Applet { Widgets = { new IconWidget { Icon = "sun" } } }), "statisches Symbol als animiert erkannt");
         var heart = Icons.Get("18 3C 7E FF FF 7E 3C 18");
         Eq(8, heart.Width); True(heart[3, 0] && heart[4, 0] && !heart[2, 0], "Hex 8 px falsch");
         var wide = Icons.Get("8001 FFFF");
