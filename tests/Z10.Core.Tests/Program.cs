@@ -28,6 +28,22 @@ if (args.Length == 2 && args[0] == "--boot")
 if (args.Length == 2 && args[0] == "--dump")
 {
     {
+        // Schriftprobe: Vergrößerung 2–4, fein und blockig
+        var sample = new MonoBitmap(160 * 2 + 8, 200);
+        int sy = 0;
+        foreach (var size in new[] { 2, 3, 4 })
+        {
+            foreach (var (font, ox) in new[] { ("pixel", 0), ("pixel-block", 168) })
+            {
+                var st = new TextStyle { Font = font, Size = size };
+                sample.Blit(PixelTextRasterizer.Instance.Render(size == 4 ? "12:34" : "23°C 45%", st), ox, sy);
+                sample.Blit(PixelTextRasterizer.Instance.Render(size == 4 ? "Wäg" : "Hallo Wäg", st), ox, sy + 8 * size);
+            }
+            sy += 16 * size + 4;
+        }
+        Directory.CreateDirectory(args[1]);
+        File.WriteAllText(Path.Combine(args[1], "Schrift.pbm"), $"P1\n{sample.Width} {sample.Height}\n" +
+            string.Join("\n", Enumerable.Range(0, sample.Height).Select(y => string.Join(" ", Enumerable.Range(0, sample.Width).Select(x => sample[x, y] ? "1" : "0")))));
         // Bogen mit allen animierten Wettersymbolen: je Zeile ein Symbol, 8 Zeitpunkte
         var names = WeatherIcons.Kinds.SelectMany(k => new[] { k + WeatherIcons.Suffix8, k + WeatherIcons.Suffix16 }).ToList();
         var sheet = new MonoBitmap(8 * 20, names.Count * 18);
@@ -361,6 +377,26 @@ var tests = new List<(string Name, Action Body)>
         True(DefaultApplets.AddWeatherAppletOnce(list, settings) is not null, "Wetter-Applet nicht ergänzt");
         list.Clear();
         Eq(null, DefaultApplets.AddWeatherAppletOnce(list, settings));
+    }),
+
+    ("Pixelschrift: feine Vergrößerung, gleiche Maße wie blockig", () =>
+    {
+        foreach (var size in new[] { 2, 3, 4 })
+        {
+            var fine = PixelTextRasterizer.Instance.Render("23°C 45% Wäg:", new TextStyle { Size = size });
+            var block = PixelTextRasterizer.Instance.Render("23°C 45% Wäg:", new TextStyle { Font = TextStyle.BlockFont, Size = size });
+            Eq(block.Width, fine.Width); Eq(block.Height, fine.Height);
+            True(fine.CountSet() < block.CountSet() * 0.8, $"Größe {size} nicht feiner");
+            True(fine.CountSet() > block.CountSet() * 0.2, $"Größe {size} fast leer");
+        }
+        // Größe 1 bleibt unverändert
+        True(PixelTextRasterizer.Instance.Render("Abc", new TextStyle()).Same(PixelFont.Default.Render("Abc")), "Größe 1 verändert");
+        // „1“ fein: senkrechter Strich durchgehend (keine Lücken zwischen den Rasterpunkten)
+        var one = PixelFont.Default.RenderFine("1", 3);
+        int col = Enumerable.Range(0, one.Width).OrderByDescending(x => Enumerable.Range(0, one.Height).Count(y => one[x, y])).First();
+        int run = 0, best = 0;
+        for (int y = 0; y < one.Height; y++) { run = one[col, y] ? run + 1 : 0; best = Math.Max(best, run); }
+        True(best >= 6 * 3 - 1, "Strich der 1 unterbrochen");
     }),
 
     ("Medien: Position hochzählen, Texte, App-Namen", () =>

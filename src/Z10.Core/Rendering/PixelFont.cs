@@ -110,6 +110,50 @@ public sealed class PixelFont
 
     public int LineHeight(int scale = 1) => GlyphHeight * scale;
 
+    /// <summary>Strichstärke der feinen Darstellung je Vergrößerung (Index = Vergrößerung).</summary>
+    public static int[] FineThickness { get; } = { 1, 1, 1, 2, 2 };
+
+    /// <summary>
+    /// Vergrößerte Schrift mit feinen Strichen: Die Pixel des 5×7-Rasters werden als Punkte eines Linienzugs
+    /// gelesen und mit dünnen Linien verbunden (schräge Nachbarn schräg statt als Treppe). Breite und Höhe sind
+    /// gleich wie bei der blockigen Vergrößerung, Werte springen also nicht.
+    /// </summary>
+    public MonoBitmap RenderFine(string text, int scale)
+    {
+        scale = Math.Clamp(scale, 1, 4);
+        if (scale == 1) return Render(text, 1);
+        int t = FineThickness[scale];
+        var bmp = new MonoBitmap(Math.Max(0, Measure(text, scale)), GlyphHeight * scale);
+        int x = 0;
+        foreach (var c in text)
+        {
+            var cols = GetColumns(c).ToArray();
+            bool On(int col, int row) => col >= 0 && col < cols.Length && row >= 0 && row < GlyphHeight && (cols[col] & (1 << row)) != 0;
+            // Mittelpunkt einer Rasterzelle; bei dicken Strichen so, dass der Strich in der Zelle bleibt
+            int Px(int col) => x + col * scale + (scale - t) / 2;
+            int Py(int row) => row * scale + (scale - t) / 2;
+            void Seg(int c0, int r0, int c1, int r1) => bmp.DrawThickLine(Px(c0), Py(r0), Px(c1), Py(r1), t);
+            for (int col = 0; col < cols.Length; col++)
+                for (int row = 0; row < GlyphHeight; row++)
+                {
+                    if (!On(col, row)) continue;
+                    bool any = false;
+                    if (On(col + 1, row)) { Seg(col, row, col + 1, row); any = true; }
+                    if (On(col, row + 1)) { Seg(col, row, col, row + 1); any = true; }
+                    // schräg nur, wenn es keinen Weg über eine Ecke gibt (sonst entstehen Dreiecke)
+                    if (On(col + 1, row + 1) && !On(col + 1, row) && !On(col, row + 1)) { Seg(col, row, col + 1, row + 1); any = true; }
+                    if (On(col - 1, row + 1) && !On(col - 1, row) && !On(col, row + 1)) { Seg(col, row, col - 1, row + 1); any = true; }
+                    bool linked = any || On(col - 1, row) || On(col, row - 1)
+                                  || (On(col - 1, row - 1) && !On(col - 1, row) && !On(col, row - 1))
+                                  || (On(col + 1, row - 1) && !On(col + 1, row) && !On(col, row - 1));
+                    // einzelne Punkte (i-Punkt, Doppelpunkt …) etwas kräftiger
+                    if (!linked) bmp.FillRect(Px(col) - (scale > 2 ? 1 : 0), Py(row) - (scale > 2 ? 1 : 0), t + (scale > 2 ? 1 : 0), t + (scale > 2 ? 1 : 0));
+                }
+            x += (cols.Length + Spacing) * scale;
+        }
+        return bmp;
+    }
+
     public MonoBitmap Render(string text, int scale = 1)
     {
         scale = Math.Clamp(scale, 1, 4);

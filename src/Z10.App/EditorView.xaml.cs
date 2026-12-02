@@ -739,9 +739,9 @@ public partial class EditorView : UserControl
     private void AddFont(TextStyle style, Action<TextStyle> set)
     {
         var current = style;
-        var fonts = new List<string> { "pixel" };
+        var fonts = new List<string> { "pixel", TextStyle.BlockFont };
         fonts.AddRange(Fonts.SystemFontFamilies.Select(f => f.Source).OrderBy(n => n));
-        AddCombo("Schrift (pixel = eingebaute 5×7)", fonts, style.Font, v => { current = current with { Font = v }; set(current); }, editable: true);
+        AddCombo("Schrift (pixel = eingebaute 5×7, pixel-block = groß blockig wie früher)", fonts, style.Font, v => { current = current with { Font = v }; set(current); }, editable: true);
         AddRow(("Größe", () => current.Size.ToString(), v => { if (int.TryParse(v, out var s) && s > 0) { current = current with { Size = s }; set(current); } }));
         AddHint("Pixelschrift: 1–4 (7, 14, 21, 28 px hoch). Windows-Schrift: Höhe in Pixeln.");
         AddCheck("Fett", style.Bold, v => { current = current with { Bold = v }; set(current); });

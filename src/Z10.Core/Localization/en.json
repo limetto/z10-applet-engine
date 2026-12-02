@@ -388,7 +388,6 @@
  "Eigene Hex-Zeilen (für Fortgeschrittene)": "Custom hex rows (advanced)",
  "Je Zeile 2 Hex-Ziffern pro 8 Pixel, z. B. 18 3C 7E FF FF 7E 3C 18": "Per row 2 hex digits per 8 pixels, e.g. 18 3C 7E FF FF 7E 3C 18",
  "Ausrichtung im Rahmen": "Alignment in frame",
- "Schrift (pixel = eingebaute 5×7)": "Font (pixel = built-in 5×7)",
  "Pixelschrift: 1–4 (7, 14, 21, 28 px hoch). Windows-Schrift: Höhe in Pixeln.": "Pixel font: 1–4 (7, 14, 21, 28 px high). Windows font: height in pixels.",
  "Fett": "Bold",
  "Glättung (gegen stark schwankende Werte)": "Smoothing (for strongly fluctuating values)",
@@ -552,5 +551,6 @@
  "Wetter · heute Regenwahrscheinlichkeit (%)": "Weather · today rain chance (%)",
  "Wetter · Warnstufe 1–4 (leer ohne Warnung)": "Weather · alert level 1–4 (empty without alert)",
  "Open-Meteo.com": "Open-Meteo.com",
- "Bright Sky": "Bright Sky"
+ "Bright Sky": "Bright Sky",
+ "Schrift (pixel = eingebaute 5×7, pixel-block = groß blockig wie früher)": "Font (pixel = built-in 5×7, pixel-block = large and blocky as before)"
 }
