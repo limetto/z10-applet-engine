@@ -153,7 +153,8 @@ public static class WeatherIcons
                 Star16(b, 14, 10, t, 1);
                 break;
             case "cloud":
-                Cloud(b, (t / 800) % 2 == 0 ? 0 : 1, 1);
+                // schwebt auf und ab (seitlich würde die Wolke am Rand abgeschnitten)
+                Cloud(b, 0, (t / 800) % 2 == 0 ? 1 : 2);
                 break;
             case "cloud-sun":
                 Sun(b, 5, 5, 2.2, 3.4, 5, t);

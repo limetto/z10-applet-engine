@@ -739,6 +739,15 @@ var tests = new List<(string Name, Action Body)>
                 Eq(size, frames[0].Width);
                 True(frames.Skip(1).Any(f => !f.Same(frames[0])), $"{k}{suffix} bewegt sich nicht");
             }
+        // nichts am Rand abgeschnitten: in jedem Bild liegt jeder gesetzte Randpixel nicht auf einer waagrechten
+        // bzw. senkrechten Linie, die über den Rand hinausläuft (Prüfung: die Wolke berührt den Rand nicht flächig)
+        for (int f = 0; f < 20; f++)
+        {
+            var c16 = Icons.Get("cloud" + WeatherIcons.Suffix16, null, f * 100);
+            int rightCol = Enumerable.Range(0, 16).Count(y => c16[15, y]);
+            int leftCol = Enumerable.Range(0, 16).Count(y => c16[0, y]);
+            True(rightCol <= 3 && leftCol <= 3, $"cloud-anim-16 am Rand abgeschnitten (Bild {f})");
+        }
         var animRenderer = new AppletRenderer(PixelTextRasterizer.Instance, StaticSensorSource.Demo(), new SensorHistory());
         True(animRenderer.IsAnimated(new Applet { Widgets = { new IconWidget { Icon = WeatherIcons.Status16, W = 16, H = 16 } } }), "nicht als animiert erkannt");
         False(animRenderer.IsAnimated(new Applet { Widgets = { new IconWidget { Icon = "sun" } } }), "statisches Symbol als animiert erkannt");
