@@ -70,6 +70,13 @@ public sealed class AppSettings
     /// <summary>Wiedergabe-Applet wurde bereits einmal ergänzt (nicht erneut anlegen, wenn gelöscht).</summary>
     public bool MediaAppletAdded { get; set; }
 
+    /// <summary>Täglich auf GitHub nach neuen Versionen suchen; null = noch nicht gefragt (dann wird nicht gesucht).</summary>
+    public bool? UpdateCheck { get; set; }
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+
+    /// <summary>Version, zu der nicht mehr erinnert werden soll („Überspringen“).</summary>
+    public string SkippedVersion { get; set; } = "";
+
     /// <summary>Wetterdienst: aus, Open-Meteo (weltweit) oder Bright Sky (DWD, nur Deutschland).</summary>
     public Weather.WeatherProviderKind WeatherProvider { get; set; }
     public double WeatherLatitude { get; set; }

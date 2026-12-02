@@ -28,6 +28,14 @@ public sealed class AppState : IDisposable
     public WindowsMediaProvider Media { get; }
     public MediaSensorSource MediaSensors { get; }
     public WeatherService Weather { get; }
+    public Z10.Core.Updates.UpdateChecker Updates { get; }
+    /// <summary>Gefundenes neueres Release (null = keins bzw. noch nicht geprüft).</summary>
+    public Z10.Core.Updates.ReleaseInfo? AvailableUpdate { get; private set; }
+    public string? UpdateError { get; private set; }
+    /// <summary>Neues Release gefunden oder Prüfung beendet.</summary>
+    public event Action? UpdateStateChanged;
+    private System.Threading.Timer? _updateTimer;
+    private bool _checkedThisRun;
     public WeatherSensorSource WeatherSensors { get; }
     public WpfTextRasterizer Text { get; } = new();
     public AppletEngine Engine { get; }
@@ -114,6 +122,9 @@ public sealed class AppState : IDisposable
         MediaSensors = new MediaSensorSource(Media) { Enabled = Settings.MediaEnabled };
         var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0";
         Weather = new WeatherService($"Z10AppletEngine/{version} (+https://github.com/limetto/z10-applet-engine)");
+        Updates = new Z10.Core.Updates.UpdateChecker(System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(1, 0, 0));
+        // erste Prüfung kurz nach dem Start, danach stündlich nachsehen, ob 24 Stunden um sind
+        _updateTimer = new System.Threading.Timer(_ => _ = CheckForUpdatesAsync(manual: false), null, TimeSpan.FromSeconds(20), TimeSpan.FromHours(1));
         WeatherSensors = new WeatherSensorSource(Weather);
         Sensors = new SensorHub(Lhm, Rtss, Afterburner, Audio, MediaSensors, WeatherSensors);
         Sensors.SetCustomSensors(Settings.CustomSensors);
@@ -194,6 +205,38 @@ public sealed class AppState : IDisposable
         Engine.UpdateSettings(Settings);
     }
 
+    /// <summary>
+    /// Auf GitHub nach einer neueren Version suchen. Automatisch nur, wenn erlaubt und die letzte Prüfung über
+    /// 24 Stunden her ist; <paramref name="manual"/> prüft sofort.
+    /// </summary>
+    public async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (!manual)
+        {
+            if (Settings.UpdateCheck != true) return;
+            // einmal je Programmstart, danach höchstens alle 24 Stunden
+            bool recent = Settings.LastUpdateCheck is { } last && DateTimeOffset.Now - last < TimeSpan.FromHours(24);
+            if (_checkedThisRun && recent) return;
+        }
+        _checkedThisRun = true;
+        try
+        {
+            var found = await Updates.CheckAsync();
+            UpdateError = null;
+            AvailableUpdate = found;
+            Settings.LastUpdateCheck = DateTimeOffset.Now;
+            Store.SaveSettings(Settings);
+        }
+        catch (Exception ex)
+        {
+            UpdateError = ex.Message;
+        }
+        UpdateStateChanged?.Invoke();
+    }
+
+    /// <summary>Soll das gefundene Update angezeigt werden (nicht übersprungen)?</summary>
+    public bool ShowUpdate => AvailableUpdate is { } u && !string.Equals(Settings.SkippedVersion, u.Version.ToString(3), StringComparison.Ordinal);
+
     private void ConfigureWeather() =>
         Weather.Configure(Settings.WeatherProvider, Settings.WeatherLatitude, Settings.WeatherLongitude,
                           Settings.WeatherPlace, Settings.WeatherIntervalMinutes);
@@ -219,6 +262,8 @@ public sealed class AppState : IDisposable
         Sensors.Dispose();
         Media.Dispose();
         Weather.Dispose();
+        _updateTimer?.Dispose();
+        Updates.Dispose();
     }
 }
 

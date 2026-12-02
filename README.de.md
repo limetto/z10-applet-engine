@@ -173,7 +173,7 @@ GitHub Actions baut bei jedem Push eine selbstständige EXE (win-x64, keine .NET
 
 Kostenlose Code-Signatur durch [SignPath.io](https://about.signpath.io), Zertifikat von der [SignPath Foundation](https://signpath.org). Einzelheiten, Rollen im Team und Datenschutz: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) (Englisch).
 
-Datenschutz: Das Programm überträgt keine Informationen an andere Systeme im Netzwerk, sofern der Nutzer das nicht ausdrücklich anfordert.
+Datenschutz: Das Programm überträgt keine Informationen an andere Systeme im Netzwerk, sofern der Nutzer das nicht ausdrücklich anfordert. Die Update-Prüfung (beim ersten Start einmal gefragt) fragt bei GitHub nur die neueste Versionsnummer ab; beim Wetter werden nur die Koordinaten des gewählten Orts gesendet.
 
 ## Lizenz
 

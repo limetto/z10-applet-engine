@@ -23,4 +23,7 @@ Every release is approved manually in SignPath before it is signed. All team mem
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-It reads hardware sensors, the Windows media playback information and the keyboard locally and talks only to the EVGA Z10 keyboard over USB.
+It reads hardware sensors, the Windows media playback information and the keyboard locally and talks to the EVGA Z10 keyboard over USB. Network access only happens for features the user turns on:
+
+- **Update check** (asked once, can be switched off in *Options*): once a day a request to `api.github.com` for the latest release of this repository. Only the program version is sent in the User-Agent.
+- **Weather** (off until a place is chosen): requests to Open-Meteo or Bright Sky with the coordinates of the chosen place, and place searches to the Open-Meteo geocoding API.

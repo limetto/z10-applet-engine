@@ -70,6 +70,8 @@ public partial class OptionsView : UserControl
         int wi = Array.IndexOf(WeatherIntervals, s.WeatherIntervalMinutes);
         WeatherIntervalBox.SelectedIndex = wi < 0 ? 1 : wi;
         _state.Weather.Updated += () => Dispatcher.BeginInvoke(Refresh);
+        UpdateBox.IsChecked = s.UpdateCheck == true;
+        _state.UpdateStateChanged += () => Dispatcher.BeginInvoke(Refresh);
 
         foreach (var m in SaverMinutes) SaverMinutesBox.Items.Add(m == 1 ? L("1 Minute") : L("{0} Minuten", m));
         foreach (var k in Enum.GetValues<ScreensaverKind>()) SaverKindBox.Items.Add(Screensavers.DisplayName(k));
@@ -122,6 +124,11 @@ public partial class OptionsView : UserControl
         AudioStatus.Text = !_state.Settings.AudioEnabled ? L("ausgeschaltet")
             : _state.Audio.Error is string ae ? L("Fehler:") + " " + ae
             : vol is double volPct ? L("Standardgerät:") + $" {volPct.ToString("0", c)} %{(muted ? " " + L("(stumm)") : "")} · " + L("Sensoren unter /audio/…") : L("kein Wiedergabegerät gefunden");
+        UpdateBox.IsChecked = _state.Settings.UpdateCheck == true;
+        UpdateStatusText.Text = _state.UpdateError is string ue ? L("Fehler:") + " " + ue
+            : _state.AvailableUpdate is { } au ? L("Version {0} ist verfügbar.", au.Version.ToString(3))
+            : _state.Settings.LastUpdateCheck is { } lc ? L("Aktuell · zuletzt geprüft {0}", lc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
+            : L("noch nicht geprüft");
         var ws = _state.Settings;
         WeatherPlaceText.Text = ws.WeatherLatitude == 0 && ws.WeatherLongitude == 0
             ? L("Noch kein Ort gewählt – oben suchen.")
@@ -326,6 +333,23 @@ public partial class OptionsView : UserControl
             _loading = false;
         }
         _state.SaveSettings();
+        Refresh();
+    }
+
+    private void UpdateBox_Click(object sender, RoutedEventArgs e)
+    {
+        _state.Settings.UpdateCheck = UpdateBox.IsChecked == true;
+        _state.SaveSettings();
+        if (_state.Settings.UpdateCheck == true) _ = _state.CheckForUpdatesAsync(manual: false);
+        Refresh();
+    }
+
+    private async void CheckNow_Click(object sender, RoutedEventArgs e)
+    {
+        CheckNowButton.IsEnabled = false;
+        UpdateStatusText.Text = L("Prüfe …");
+        await _state.CheckForUpdatesAsync(manual: true);
+        CheckNowButton.IsEnabled = true;
         Refresh();
     }
 }

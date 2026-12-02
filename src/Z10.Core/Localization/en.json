@@ -552,5 +552,18 @@
  "Wetter · Warnstufe 1–4 (leer ohne Warnung)": "Weather · alert level 1–4 (empty without alert)",
  "Open-Meteo.com": "Open-Meteo.com",
  "Bright Sky": "Bright Sky",
- "Schrift (pixel = eingebaute 5×7, pixel-block = groß blockig wie früher)": "Font (pixel = built-in 5×7, pixel-block = large and blocky as before)"
+ "Schrift (pixel = eingebaute 5×7, pixel-block = groß blockig wie früher)": "Font (pixel = built-in 5×7, pixel-block = large and blocky as before)",
+ "Soll die App einmal am Tag auf GitHub nachsehen, ob es eine neue Version gibt? Abgefragt wird nur die neueste Versionsnummer, es werden keine Daten über deinen PC gesendet.": "Should the app check GitHub once a day for a new version? Only the latest version number is requested; no data about your PC is sent.",
+ "Ja, nach Updates suchen": "Yes, check for updates",
+ "Nein": "No",
+ "Version {0} ist verfügbar (installiert: {1}).": "Version {0} is available (installed: {1}).",
+ "Zum Download": "Download",
+ "Später": "Later",
+ "Diese Version überspringen": "Skip this version",
+ "Version {0} ist verfügbar. Öffne die App für den Download.": "Version {0} is available. Open the app to download it.",
+ "Jetzt prüfen": "Check now",
+ "Einmal am Tag auf GitHub nach neuen Versionen suchen": "Check GitHub for new versions once a day",
+ "Version {0} ist verfügbar.": "Version {0} is available.",
+ "Aktuell · zuletzt geprüft {0}": "Up to date · last checked {0}",
+ "noch nicht geprüft": "not checked yet"
 }

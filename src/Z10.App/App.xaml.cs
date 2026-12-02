@@ -59,6 +59,12 @@ public partial class App : Application
         };
 
         CreateTray();
+        State.UpdateStateChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (_window is { IsVisible: false } && State.ShowUpdate && State.AvailableUpdate is { } u && _tray is not null)
+                _tray.ShowBalloonTip(8000, "Z10 Applet Engine",
+                    L("Version {0} ist verfügbar. Öffne die App für den Download.", u.Version.ToString(3)), Forms.ToolTipIcon.Info);
+        });
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
@@ -118,6 +124,7 @@ public partial class App : Application
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => ShowWindow();
+        _tray.BalloonTipClicked += (_, _) => ShowWindow();
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(L("Öffnen"), null, (_, _) => ShowWindow());

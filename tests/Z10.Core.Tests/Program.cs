@@ -4,6 +4,7 @@ using System.Text.Json;
 using Z10.Core.Device;
 using Z10.Core.Engine;
 using Z10.Core.Media;
+using Z10.Core.Updates;
 using Z10.Core.Weather;
 using Z10.Core.Model;
 using Z10.Core.Rendering;
@@ -397,6 +398,29 @@ var tests = new List<(string Name, Action Body)>
         int run = 0, best = 0;
         for (int y = 0; y < one.Height; y++) { run = one[col, y] ? run + 1 : 0; best = Math.Max(best, run); }
         True(best >= 6 * 3 - 1, "Strich der 1 unterbrochen");
+    }),
+
+    ("Update-Prüfung: Versionen lesen und vergleichen", () =>
+    {
+        Eq(new Version(1, 2, 3), UpdateChecker.ParseVersion("v1.2.3"));
+        Eq(new Version(1, 2, 0), UpdateChecker.ParseVersion("1.2"));
+        Eq(new Version(2, 0, 0), UpdateChecker.ParseVersion("Version 2"));
+        Eq(new Version(1, 4, 0), UpdateChecker.ParseVersion("v1.4.0-beta.2"));
+        Eq(null, UpdateChecker.ParseVersion("latest"));
+        True(UpdateChecker.IsNewer(new Version(1, 0, 1), new Version(1, 0, 0, 0)), "1.0.1 > 1.0.0.0");
+        False(UpdateChecker.IsNewer(new Version(1, 0, 0), new Version(1, 0, 0, 5)), "Revision zählt nicht");
+        False(UpdateChecker.IsNewer(new Version(0, 9, 9), new Version(1, 0, 0)), "älter");
+        var json = """
+        {"tag_name":"v1.3.0","name":"Z10 Applet Engine 1.3.0","html_url":"https://github.com/limetto/z10-applet-engine/releases/tag/v1.3.0",
+         "draft":false,"prerelease":false,"published_at":"2026-12-01T10:00:00Z",
+         "assets":[{"name":"checksums.txt","browser_download_url":"https://x/c"},
+                   {"name":"Z10AppletEngine-1.3.0-win-x64.zip","browser_download_url":"https://x/z.zip"}]}
+        """;
+        var r = UpdateChecker.Parse(json)!;
+        Eq(new Version(1, 3, 0), r.Version);
+        Eq("https://x/z.zip", r.DownloadUrl);
+        True(r.PageUrl.EndsWith("/v1.3.0"), "Seite");
+        Eq(null, UpdateChecker.Parse(json.Replace("\"prerelease\":false", "\"prerelease\":true")));
     }),
 
     ("Medien: Position hochzählen, Texte, App-Namen", () =>

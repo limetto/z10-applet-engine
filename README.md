@@ -160,7 +160,7 @@ UI texts are written in German in the source; `src/Z10.Core/Localization/en.json
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Details, team roles and privacy policy: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
 
-Privacy: this program does not transfer any information to other networked systems unless specifically requested by the user.
+Privacy: this program does not transfer any information to other networked systems unless specifically requested by the user. The optional update check (asked once on first start) only asks GitHub for the latest version number; weather requests send only the coordinates of the place you chose.
 
 ## License
 

@@ -52,6 +52,8 @@ public partial class MainWindow : Window
         }
         _state.Engine.ProfileChanged += _ => Dispatcher.BeginInvoke(UpdateProfile);
         UpdateProfile();
+        _state.UpdateStateChanged += () => Dispatcher.BeginInvoke(UpdateInfoBar);
+        UpdateInfoBar();
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _statusTimer.Tick += (_, _) => UpdateStatus();
         _statusTimer.Start();
@@ -156,5 +158,58 @@ public partial class MainWindow : Window
     {
         _state.Engine.SetSuspended(!_state.Engine.Suspended);
         UpdateStatus();
+    }
+
+    /// <summary>Hinweisleiste: einmal fragen, ob nach Updates gesucht werden darf; neues Release melden.</summary>
+    private void UpdateInfoBar()
+    {
+        InfoButtons.Children.Clear();
+        System.Windows.Controls.Button Btn(string text, Action click, bool primary = false)
+        {
+            var b = new System.Windows.Controls.Button { Content = text, Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(12, 4, 12, 4) };
+            if (primary) b.FontWeight = FontWeights.SemiBold;
+            b.Click += (_, _) => click();
+            InfoButtons.Children.Add(b);
+            return b;
+        }
+
+        if (_state.Settings.UpdateCheck is null)
+        {
+            InfoText.Text = L("Soll die App einmal am Tag auf GitHub nachsehen, ob es eine neue Version gibt? Abgefragt wird nur die neueste Versionsnummer, es werden keine Daten über deinen PC gesendet.");
+            Btn(L("Ja, nach Updates suchen"), () => SetUpdateCheck(true), primary: true);
+            Btn(L("Nein"), () => SetUpdateCheck(false));
+            InfoBar.Visibility = Visibility.Visible;
+            return;
+        }
+        if (_state.ShowUpdate && _state.AvailableUpdate is { } u)
+        {
+            var current = _state.Updates.Current.ToString(3);
+            InfoText.Text = L("Version {0} ist verfügbar (installiert: {1}).", u.Version.ToString(3), current);
+            Btn(L("Zum Download"), () => OpenUrl(u.PageUrl), primary: true);
+            Btn(L("Später"), () => InfoBar.Visibility = Visibility.Collapsed);
+            Btn(L("Diese Version überspringen"), () =>
+            {
+                _state.Settings.SkippedVersion = u.Version.ToString(3);
+                _state.SaveSettings();
+                UpdateInfoBar();
+            });
+            InfoBar.Visibility = Visibility.Visible;
+            return;
+        }
+        InfoBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetUpdateCheck(bool enabled)
+    {
+        _state.Settings.UpdateCheck = enabled;
+        _state.SaveSettings();
+        UpdateInfoBar();
+        if (enabled) _ = _state.CheckForUpdatesAsync(manual: true);
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception) { /* kein Browser */ }
     }
 }
