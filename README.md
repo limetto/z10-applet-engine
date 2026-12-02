@@ -118,6 +118,15 @@ Via the Windows System Media Transport Controls (the same data as the volume ove
 
 The icon `media-status` switches between play, pause and stop.
 
+### Weather
+
+Set up under *Options → Weather*: choose a service, search for your place, done. No account or API key needed.
+
+- **Open-Meteo** – worldwide. Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0), free for non-commercial use.
+- **Bright Sky** – data of the German Weather Service (DWD) via [brightsky.dev](https://brightsky.dev), Germany only, including official severe weather alerts.
+
+Sensors: `/weather/temperature`, `/weather/feels`, `/weather/humidity`, `/weather/wind`, `/weather/gust`, `/weather/precipitation`, `/weather/today/max|min|rain`, `/weather/tomorrow/max|min|rain`, `/weather/hour/1..12/temperature|rain`, `/weather/alert/level` (1–4, empty without an alert). The **Weather** element shows place, conditions, today's range, tomorrow, wind or the alert headline; the icon `weather` follows the conditions. A *Weather* applet is added once when you first pick a service. Place search uses the Open-Meteo geocoding API (GeoNames).
+
 ### Formats
 
 | Template | Value | Result |

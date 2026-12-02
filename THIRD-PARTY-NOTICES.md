@@ -22,3 +22,8 @@ https://github.com/LibreHardwareMonitor/LibreHardwareMonitor and the license tex
 
 The versions above are the ones used by the build at the time of writing; `dotnet list src/Z10.App package --include-transitive`
 shows the current list.
+
+## Weather data (fetched at runtime, not bundled)
+
+- Weather data by [Open-Meteo.com](https://open-meteo.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Place search: Open-Meteo Geocoding API, based on [GeoNames](https://www.geonames.org) (CC BY 4.0).
+- Weather data and alerts: [Deutscher Wetterdienst](https://www.dwd.de) (open data), via [Bright Sky](https://brightsky.dev).

@@ -69,6 +69,14 @@ public sealed class AppSettings
 
     /// <summary>Wiedergabe-Applet wurde bereits einmal ergänzt (nicht erneut anlegen, wenn gelöscht).</summary>
     public bool MediaAppletAdded { get; set; }
+
+    /// <summary>Wetterdienst: aus, Open-Meteo (weltweit) oder Bright Sky (DWD, nur Deutschland).</summary>
+    public Weather.WeatherProviderKind WeatherProvider { get; set; }
+    public double WeatherLatitude { get; set; }
+    public double WeatherLongitude { get; set; }
+    public string WeatherPlace { get; set; } = "";
+    public int WeatherIntervalMinutes { get; set; } = 15;
+    public bool WeatherAppletAdded { get; set; }
     public List<CustomSensor> CustomSensors { get; set; } = new();
 
     /// <summary>Zuletzt bearbeitete Tastenbeleuchtung (wird nur auf Knopfdruck an die Tastatur geschrieben).</summary>

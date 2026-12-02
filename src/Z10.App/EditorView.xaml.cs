@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Z10.Core.Media;
+using Z10.Core.Weather;
 using Z10.Core.Model;
 using Z10.Core.Rendering;
 using Z10.Core.Sensors;
@@ -42,7 +43,7 @@ public partial class EditorView : UserControl
         _state = state;
         InitializeComponent();
         UiTranslator.Apply(this);
-        _renderer = new AppletRenderer(state.Text, state.Sensors, state.Engine.History) { Images = state.Images, Media = state.Media };
+        _renderer = new AppletRenderer(state.Text, state.Sensors, state.Engine.History) { Images = state.Images, Media = state.Media, Weather = state.Weather };
         EditorImage.Source = _bitmap;
         Layers.ItemsSource = _layers;
         AppletPicker.ItemsSource = _state.Applets;
@@ -330,6 +331,7 @@ public partial class EditorView : UserControl
             "graph" => new GraphWidget { Name = L("Verlauf"), W = 80, H = 16, Sensor = DefaultApplets.CpuLoad, Min = 0, Max = 100 },
             "clock" => new ClockWidget { Name = L("Uhr"), W = 60, H = 7, Format = "HH:mm:ss" },
             "media" => new MediaWidget { Name = L("Medien"), W = 100, H = 7, Field = MediaField.ArtistTitle },
+            "weather" => new WeatherWidget { Name = L("Wetter"), W = 100, H = 7, Field = WeatherField.Summary },
             "line" => new ShapeWidget { Name = L("Linie"), Shape = ShapeKind.Line, W = 40, H = 1 },
             "rect" => new ShapeWidget { Name = L("Rechteck"), Shape = ShapeKind.Rectangle, W = 30, H = 12 },
             "ellipse" => new ShapeWidget { Name = L("Oval"), Shape = ShapeKind.Ellipse, W = 16, H = 16 },
@@ -402,6 +404,9 @@ public partial class EditorView : UserControl
             case MediaWidget m:
                 AddMediaProps(m);
                 break;
+            case WeatherWidget ww:
+                AddWeatherProps(ww);
+                break;
         }
 
         AddLabel("Position und Größe (Pixel)");
@@ -464,6 +469,41 @@ public partial class EditorView : UserControl
         (MediaField.Duration, "Dauer (3:45)"),
         (MediaField.Remaining, "Restzeit (-2:22)"),
     };
+
+    private static readonly (WeatherField Field, string Label)[] WeatherFields =
+    {
+        (WeatherField.Summary, "Kurz (5° Regen)"),
+        (WeatherField.Condition, "Wetterlage (Regen)"),
+        (WeatherField.Temperature, "Temperatur (5°)"),
+        (WeatherField.FeelsLike, "Gefühlt (gefühlt 2°)"),
+        (WeatherField.Place, "Ort"),
+        (WeatherField.PlaceOrAlert, "Ort, bei Warnung die Warnung"),
+        (WeatherField.Alert, "Warnung (Überschrift)"),
+        (WeatherField.TodayRange, "Heute (8° / 3° · 40 %)"),
+        (WeatherField.Tomorrow, "Morgen (Morgen 6° / 1° Regen)"),
+        (WeatherField.Wind, "Wind (15 km/h SW)"),
+        (WeatherField.Humidity, "Luftfeuchte (87 %)"),
+        (WeatherField.Updated, "Stand (15:45)"),
+        (WeatherField.Source, "Datenquelle"),
+    };
+
+    private void AddWeatherProps(WeatherWidget w)
+    {
+        AddLabel("Anzeige");
+        var field = new ComboBox
+        {
+            ItemsSource = WeatherFields.Select(f => L(f.Label)).ToList(),
+            SelectedIndex = Math.Max(0, Array.FindIndex(WeatherFields, f => f.Field == w.Field)),
+        };
+        field.SelectionChanged += (_, _) => { if (field.SelectedIndex >= 0) w.Field = WeatherFields[field.SelectedIndex].Field; Changed(); };
+        PropsPanel.Children.Add(field);
+        AddText("Text, wenn nichts da ist", w.Placeholder, v => w.Placeholder = v);
+        AddFont(w.Style, s => w.Style = s);
+        AddAlign(w.Align, a => w.Align = a);
+        AddCheck("Lauftext, wenn der Text nicht passt", w.Scroll, v => w.Scroll = v);
+        AddRow(("Geschwindigkeit (Pixel/s)", () => w.ScrollSpeed.ToString(), v => { if (int.TryParse(v, out var i) && i >= 1) w.ScrollSpeed = Math.Min(i, 200); }));
+        AddHint("Wetterdienst und Ort stellst du unter „Optionen“ ein. Zahlen (Temperatur, Wind, Vorhersage …) gibt es als Sensoren unter /weather/…, das Symbol „weather“ zeigt die Wetterlage.");
+    }
 
     private void AddMediaProps(MediaWidget m)
     {
@@ -804,6 +844,12 @@ public partial class EditorView : UserControl
             new(MediaSensorSource.DurationId, L("Medien · Dauer (s)")),
             new(MediaSensorSource.RemainingId, L("Medien · Restzeit (s)")),
             new(MediaSensorSource.PlayingId, L("Medien · spielt (1/0)")),
+            new(WeatherSensorSource.Temperature, L("Wetter · Temperatur (°C)")),
+            new(WeatherSensorSource.FeelsLike, L("Wetter · gefühlt (°C)")),
+            new(WeatherSensorSource.TodayMax, L("Wetter · heute max. (°C)")),
+            new(WeatherSensorSource.TodayMin, L("Wetter · heute min. (°C)")),
+            new(WeatherSensorSource.TodayRain, L("Wetter · heute Regenwahrscheinlichkeit (%)")),
+            new(WeatherSensorSource.AlertLevel, L("Wetter · Warnstufe 1–4 (leer ohne Warnung)")),
         };
         foreach (var s in _state.Sensors.Sensors.OrderBy(s => s.Hardware).ThenBy(s => s.Type).ThenBy(s => s.Name))
         {

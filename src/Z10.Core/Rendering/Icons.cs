@@ -16,7 +16,7 @@ public static class Icons
         ("Hardware", new[] { "cpu", "gpu", "ram", "disk", "fan", "temp", "bolt", "plug", "battery", "monitor", "keyboard", "mouse", "gamepad", "net", "wifi" }),
         ("Audio & Medien", new[] { "speaker", "speaker-mute", "mic", "mic-mute", "headphones", "music", "play", "pause", "stop", MediaStatus }),
         ("Status", new[] { "check", "cross", "warn", "info", "bell", "lock", "unlock", "gear", "clock", "up", "down", "left", "right" }),
-        ("Wetter & Haus", new[] { "sun", "moon", "cloud", "rain", "snow", "house", "drop", "flame", "leaf", "car" }),
+        ("Wetter & Haus", new[] { "sun", "moon", "cloud", "cloud-sun", "cloud-moon", "fog", "rain", "snow", "thunder", "wind", WeatherStatus, "house", "drop", "flame", "leaf", "car" }),
         ("Sonstiges", new[] { "heart", "star", "mail", "chart", "smile", "skull", "ghost", "invader" }),
         ("Groß (16 px)", new[] { "cpu-16", "fan-16", "temp-16", "speaker-16", "z10-16" }),
     };
@@ -30,6 +30,21 @@ public static class Icons
         Media.MediaStatus.Playing => "play",
         Media.MediaStatus.Paused => "pause",
         _ => "stop",
+    };
+
+    /// <summary>Wechselt je nach Wetterlage (Sonne, Wolken, Regen …).</summary>
+    public const string WeatherStatus = "weather";
+
+    public static string ForWeather(Weather.WeatherCondition c, bool isDay) => c switch
+    {
+        Weather.WeatherCondition.Clear => isDay ? "sun" : "moon",
+        Weather.WeatherCondition.PartlyCloudy => isDay ? "cloud-sun" : "cloud-moon",
+        Weather.WeatherCondition.Fog => "fog",
+        Weather.WeatherCondition.Wind => "wind",
+        Weather.WeatherCondition.Drizzle or Weather.WeatherCondition.Rain => "rain",
+        Weather.WeatherCondition.Sleet or Weather.WeatherCondition.Snow or Weather.WeatherCondition.Hail => "snow",
+        Weather.WeatherCondition.Thunderstorm => "thunder",
+        _ => "cloud",
     };
 
     private static readonly Dictionary<string, string[]> Art = new(StringComparer.OrdinalIgnoreCase)
@@ -84,6 +99,12 @@ public static class Icons
         ["cloud"] = new[] { "........", "...##...", "..#..##.", ".#.....#", "#......#", "#......#", ".######.", "........" },
         ["rain"] = new[] { "...##...", "..#..##.", ".#.....#", "#......#", ".######.", "..#.#.#.", ".#.#.#..", "#.#.#..." },
         ["snow"] = new[] { "#..#..#.", ".#.#.#..", "..###...", "#######.", "..###...", ".#.#.#..", "#..#..#.", "........" },
+        ["cloud-sun"] = new[] { "#.#.....", ".###....", "##.##...", ".#.###..", "..#...#.", ".#.....#", ".######.", "........" },
+        ["cloud-moon"] = new[] { ".##.....", "#.......", "#..###..", "#.#...#.", ".#.....#", "#......#", ".######.", "........" },
+        ["fog"] = new[] { "........", "######..", "........", "..######", "........", "######..", "........", "..######" },
+        ["thunder"] = new[] { "...##...", "..#..##.", ".#.....#", "#......#", ".##.###.", "...#....", "..###...", "...#...." },
+        ["wind"] = new[] { "......#.", "######.#", "......#.", "####....", "....#...", "#####...", "........", "........" },
+        [WeatherStatus] = new[] { "#.#.....", ".###....", "##.##...", ".#.###..", "..#...#.", ".#.....#", ".######.", "........" },
         ["house"] = new[] { "...##...", "..####..", ".######.", "########", ".#....#.", ".#.##.#.", ".#.##.#.", ".######." },
         ["drop"] = new[] { "...#....", "...#....", "..###...", "..###...", ".#####..", ".##.##..", ".#####..", "..###..." },
         ["flame"] = new[] { "...#....", "...##...", "..###.#.", ".#####..", "####.##.", "###..###", ".##..##.", "..####.." },

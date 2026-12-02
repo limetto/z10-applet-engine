@@ -75,6 +75,7 @@ public abstract class SensorBoundWidget : Widget, ISensorWidget
 [JsonDerivedType(typeof(IconWidget), "icon")]
 [JsonDerivedType(typeof(ShapeWidget), "shape")]
 [JsonDerivedType(typeof(MediaWidget), "media")]
+[JsonDerivedType(typeof(WeatherWidget), "weather")]
 public abstract class Widget
 {
     public string Name { get; set; } = "";
@@ -220,4 +221,19 @@ public sealed class MediaWidget : Widget
     public string Placeholder { get; set; } = "";
 
     public override string KindName => L("Medien");
+}
+
+/// <summary>Wetterangaben als Text (Ort, Wetterlage, Vorhersage, Warnung …), lange Texte auf Wunsch als Lauftext.</summary>
+public sealed class WeatherWidget : Widget
+{
+    public Weather.WeatherField Field { get; set; } = Weather.WeatherField.Summary;
+    public TextStyle Style { get; set; } = new();
+    public TextAlign Align { get; set; }
+    public bool Scroll { get; set; } = true;
+    public int ScrollSpeed { get; set; } = 20;
+
+    /// <summary>Text, wenn (noch) kein Wetter da ist oder das Feld leer ist.</summary>
+    public string Placeholder { get; set; } = "";
+
+    public override string KindName => L("Wetter");
 }

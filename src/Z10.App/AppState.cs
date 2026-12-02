@@ -8,6 +8,7 @@ using Z10.Core.Engine;
 using Z10.Core.Model;
 using Z10.Core.Rendering;
 using Z10.Core.Sensors;
+using Z10.Core.Weather;
 using Z10.Core.Storage;
 using static Z10.Core.Localization.Loc;
 
@@ -26,6 +27,8 @@ public sealed class AppState : IDisposable
     public AudioSensorSource Audio { get; }
     public WindowsMediaProvider Media { get; }
     public MediaSensorSource MediaSensors { get; }
+    public WeatherService Weather { get; }
+    public WeatherSensorSource WeatherSensors { get; }
     public WpfTextRasterizer Text { get; } = new();
     public AppletEngine Engine { get; }
     public ImageLibrary Images { get; }
@@ -109,12 +112,17 @@ public sealed class AppState : IDisposable
         Audio = new AudioSensorSource { Enabled = Settings.AudioEnabled };
         Media = new WindowsMediaProvider { Enabled = Settings.MediaEnabled };
         MediaSensors = new MediaSensorSource(Media) { Enabled = Settings.MediaEnabled };
-        Sensors = new SensorHub(Lhm, Rtss, Afterburner, Audio, MediaSensors);
+        var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0";
+        Weather = new WeatherService($"Z10AppletEngine/{version} (+https://github.com/limetto/z10-applet-engine)");
+        WeatherSensors = new WeatherSensorSource(Weather);
+        Sensors = new SensorHub(Lhm, Rtss, Afterburner, Audio, MediaSensors, WeatherSensors);
         Sensors.SetCustomSensors(Settings.CustomSensors);
         Images = new ImageLibrary(System.IO.Path.Combine(Store.Root, "images"));
         Engine = new AppletEngine(Sensors, Text, () => Z10HidDevice.TryOpen(), UnleashDetector.IsRunning, Settings);
         Engine.Renderer.Images = Images;
         Engine.Renderer.Media = Media;
+        Engine.Renderer.Weather = Weather;
+        ConfigureWeather();
         Engine.SetApplets(Applets);
         Keys = new Z10KeyListener();
         Keys.KeyEvent += Engine.HandleKey;
@@ -178,10 +186,17 @@ public sealed class AppState : IDisposable
         Afterburner.Enabled = Settings.AfterburnerEnabled;
         Audio.Enabled = Settings.AudioEnabled;
         Media.Enabled = MediaSensors.Enabled = Settings.MediaEnabled;
+        ConfigureWeather();
+        // Wetter-Applet einmalig ergänzen, sobald ein Wetterdienst eingestellt ist
+        if (DefaultApplets.AddWeatherAppletOnce(Applets.ToList(), Settings) is Applet weather) SaveApplet(weather);
         Sensors.SetCustomSensors(Settings.CustomSensors);
         Store.SaveSettings(Settings);
         Engine.UpdateSettings(Settings);
     }
+
+    private void ConfigureWeather() =>
+        Weather.Configure(Settings.WeatherProvider, Settings.WeatherLatitude, Settings.WeatherLongitude,
+                          Settings.WeatherPlace, Settings.WeatherIntervalMinutes);
 
     public Applet? Find(string id) => Applets.FirstOrDefault(a => a.Id == id);
 
@@ -203,6 +218,7 @@ public sealed class AppState : IDisposable
         Engine.Dispose();
         Sensors.Dispose();
         Media.Dispose();
+        Weather.Dispose();
     }
 }
 

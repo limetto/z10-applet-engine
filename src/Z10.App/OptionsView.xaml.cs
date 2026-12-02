@@ -10,6 +10,7 @@ using Z10.Core.Rendering;
 using Z10.Core.Media;
 using Z10.Core.Sensors;
 using Z10.Core.Storage;
+using Z10.Core.Weather;
 using static Z10.Core.Localization.Loc;
 
 namespace Z10.App;
@@ -27,6 +28,14 @@ public partial class OptionsView : UserControl
         (KeyAction.Next, L("nächstes Applet")),
         (KeyAction.TogglePause, L("Rotation anhalten / fortsetzen")),
         (KeyAction.ToggleDisplay, L("Display freigeben / übernehmen")),
+    };
+
+    private static readonly int[] WeatherIntervals = { 10, 15, 30, 60 };
+    private static readonly (WeatherProviderKind Kind, string Label)[] WeatherProviders =
+    {
+        (WeatherProviderKind.None, L("aus")),
+        (WeatherProviderKind.OpenMeteo, L("Open-Meteo (weltweit)")),
+        (WeatherProviderKind.BrightSky, L("Bright Sky – Deutscher Wetterdienst (nur Deutschland, mit Warnungen)")),
     };
 
     private readonly AppState _state;
@@ -54,6 +63,13 @@ public partial class OptionsView : UserControl
         AfterburnerBox.IsChecked = s.AfterburnerEnabled;
         AudioBox.IsChecked = s.AudioEnabled;
         MediaBox.IsChecked = s.MediaEnabled;
+
+        foreach (var p in WeatherProviders) WeatherProviderBox.Items.Add(p.Label);
+        WeatherProviderBox.SelectedIndex = Math.Max(0, Array.FindIndex(WeatherProviders, p => p.Kind == s.WeatherProvider));
+        foreach (var m in WeatherIntervals) WeatherIntervalBox.Items.Add(m == 15 ? L("15 Minuten (empfohlen)") : L("{0} Minuten", m));
+        int wi = Array.IndexOf(WeatherIntervals, s.WeatherIntervalMinutes);
+        WeatherIntervalBox.SelectedIndex = wi < 0 ? 1 : wi;
+        _state.Weather.Updated += () => Dispatcher.BeginInvoke(Refresh);
 
         foreach (var m in SaverMinutes) SaverMinutesBox.Items.Add(m == 1 ? L("1 Minute") : L("{0} Minuten", m));
         foreach (var k in Enum.GetValues<ScreensaverKind>()) SaverKindBox.Items.Add(Screensavers.DisplayName(k));
@@ -106,6 +122,18 @@ public partial class OptionsView : UserControl
         AudioStatus.Text = !_state.Settings.AudioEnabled ? L("ausgeschaltet")
             : _state.Audio.Error is string ae ? L("Fehler:") + " " + ae
             : vol is double volPct ? L("Standardgerät:") + $" {volPct.ToString("0", c)} %{(muted ? " " + L("(stumm)") : "")} · " + L("Sensoren unter /audio/…") : L("kein Wiedergabegerät gefunden");
+        var ws = _state.Settings;
+        WeatherPlaceText.Text = ws.WeatherLatitude == 0 && ws.WeatherLongitude == 0
+            ? L("Noch kein Ort gewählt – oben suchen.")
+            : $"{ws.WeatherPlace} ({ws.WeatherLatitude.ToString("0.##", CultureInfo.InvariantCulture)}, {ws.WeatherLongitude.ToString("0.##", CultureInfo.InvariantCulture)})";
+        var wr = _state.Weather.Current;
+        WeatherStatusText.Text = ws.WeatherProvider == WeatherProviderKind.None ? L("ausgeschaltet")
+            : _state.Weather.Error is string we ? L("Fehler:") + " " + we
+            : wr is null ? L("noch keine Daten")
+            : L("Stand {0}", wr.Time.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture)) + " · "
+              + WeatherText.Get(wr, WeatherField.Summary, "", CultureInfo.CurrentCulture)
+              + (wr.Station is { Length: > 0 } st ? " · " + L("Station {0}", st) : "")
+              + (wr.WorstAlert is { } wa ? " · ⚠ " + wa.Event : "");
         var media = _state.Media.Current;
         MediaStatusText.Text = !_state.Settings.MediaEnabled ? L("ausgeschaltet")
             : media is null ? (_state.Media.Error is string me ? L("Fehler:") + " " + me : L("keine Wiedergabe"))
@@ -223,6 +251,80 @@ public partial class OptionsView : UserControl
         _state.Settings.AfterburnerEnabled = AfterburnerBox.IsChecked == true;
         _state.Settings.AudioEnabled = AudioBox.IsChecked == true;
         _state.Settings.MediaEnabled = MediaBox.IsChecked == true;
+        _state.SaveSettings();
+        Refresh();
+    }
+
+    private void WeatherProvider_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || WeatherProviderBox.SelectedIndex < 0) return;
+        _state.Settings.WeatherProvider = WeatherProviders[WeatherProviderBox.SelectedIndex].Kind;
+        _state.SaveSettings();
+        Refresh();
+    }
+
+    private void WeatherInterval_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || WeatherIntervalBox.SelectedIndex < 0) return;
+        _state.Settings.WeatherIntervalMinutes = WeatherIntervals[WeatherIntervalBox.SelectedIndex];
+        _state.SaveSettings();
+    }
+
+    private void WeatherSearchBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter) { WeatherSearch_Click(sender, e); e.Handled = true; }
+    }
+
+    private System.Collections.Generic.List<WeatherPlace> _places = new();
+
+    private async void WeatherSearch_Click(object sender, RoutedEventArgs e)
+    {
+        var query = WeatherSearchBox.Text.Trim();
+        if (query.Length < 2) return;
+        WeatherSearchButton.IsEnabled = false;
+        WeatherPlaceText.Text = L("Suche …");
+        try
+        {
+            _places = await _state.Weather.SearchAsync(query);
+            WeatherResultsBox.SelectionChanged -= WeatherResult_Changed;
+            WeatherResultsBox.Items.Clear();
+            foreach (var p in _places) WeatherResultsBox.Items.Add(p.Display);
+            WeatherResultsBox.SelectionChanged += WeatherResult_Changed;
+            WeatherResultsBox.Visibility = _places.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (_places.Count == 0) WeatherPlaceText.Text = L("Nichts gefunden.");
+            else if (_places.Count == 1) UsePlace(_places[0]);
+            else { WeatherPlaceText.Text = L("{0} Orte gefunden – bitte auswählen.", _places.Count); WeatherResultsBox.IsDropDownOpen = true; }
+        }
+        catch (Exception ex)
+        {
+            WeatherPlaceText.Text = L("Fehler:") + " " + ex.Message;
+        }
+        finally
+        {
+            WeatherSearchButton.IsEnabled = true;
+        }
+    }
+
+    private void WeatherResult_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        int i = WeatherResultsBox.SelectedIndex;
+        if (i >= 0 && i < _places.Count) UsePlace(_places[i]);
+    }
+
+    private void UsePlace(WeatherPlace p)
+    {
+        var s = _state.Settings;
+        s.WeatherPlace = p.Name;
+        s.WeatherLatitude = Math.Round(p.Latitude, 4);
+        s.WeatherLongitude = Math.Round(p.Longitude, 4);
+        if (s.WeatherProvider == WeatherProviderKind.None)
+        {
+            // Ort gewählt → Dienst gleich einschalten (in Deutschland mit DWD-Warnungen)
+            s.WeatherProvider = p.Country is "Deutschland" or "Germany" ? WeatherProviderKind.BrightSky : WeatherProviderKind.OpenMeteo;
+            _loading = true;
+            WeatherProviderBox.SelectedIndex = Array.FindIndex(WeatherProviders, x => x.Kind == s.WeatherProvider);
+            _loading = false;
+        }
         _state.SaveSettings();
         Refresh();
     }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Z10.Core.Device;
 using Z10.Core.Engine;
 using Z10.Core.Media;
+using Z10.Core.Weather;
 using Z10.Core.Model;
 using Z10.Core.Rendering;
 using Z10.Core.Sensors;
@@ -29,10 +30,15 @@ if (args.Length == 2 && args[0] == "--dump")
     Directory.CreateDirectory(args[1]);
     var demoMedia = new StaticMediaProvider { Current = new MediaInfo("Bohemian Rhapsody", "Queen", "A Night at the Opera", "Spotify",
         MediaStatus.Playing, TimeSpan.FromSeconds(83), TimeSpan.FromSeconds(354), DateTime.UtcNow) };
-    var demoHub = new SensorHub(StaticSensorSource.Demo(), new MediaSensorSource(demoMedia));
+    var demoWeather = new StaticWeatherSource { PlaceName = "Hannover", Current = new WeatherReport
+    {
+        Source = "Demo", Temperature = 4.6, Condition = WeatherCondition.Rain, IsDay = true,
+        Days = new[] { new WeatherDay(DateOnly.FromDateTime(DateTime.Today), 6.1, 2.3, 80, WeatherCondition.Rain) },
+    } };
+    var demoHub = new SensorHub(StaticSensorSource.Demo(), new MediaSensorSource(demoMedia), new WeatherSensorSource(demoWeather));
     demoHub.Update();
-    var rd = new AppletRenderer(PixelTextRasterizer.Instance, demoHub, new SensorHistory()) { Culture = CultureInfo.GetCultureInfo("de-DE"), Media = demoMedia };
-    foreach (var a in DefaultApplets.Create())
+    var rd = new AppletRenderer(PixelTextRasterizer.Instance, demoHub, new SensorHistory()) { Culture = CultureInfo.GetCultureInfo("de-DE"), Media = demoMedia, Weather = demoWeather };
+    foreach (var a in DefaultApplets.Create().Append(DefaultApplets.WeatherApplet(9)))
     {
         var fb = new Framebuffer();
         rd.Render(a, fb, new DateTime(2026, 11, 20, 10, 42, 17));
@@ -227,6 +233,123 @@ var tests = new List<(string Name, Action Body)>
         True(Any(20, 28, 0, 30), "CPU mit Wert sollte sichtbar sein");
         False(r.IsVisible(value), "IsVisible");
         True(r.IsVisible(cpu), "IsVisible CPU");
+    }),
+
+    ("Wetter: Open-Meteo lesen", () =>
+    {
+        var json = """
+        {"latitude":52.38,"longitude":9.73,"utc_offset_seconds":3600,"timezone":"Europe/Berlin",
+         "current":{"time":"2026-12-02T15:45","interval":900,"temperature_2m":4.6,"apparent_temperature":1.2,"relative_humidity_2m":87,
+                    "is_day":1,"precipitation":0.2,"weather_code":61,"cloud_cover":100,"pressure_msl":1012.3,
+                    "wind_speed_10m":14.8,"wind_direction_10m":225,"wind_gusts_10m":33.1},
+         "hourly":{"time":["2026-12-02T15:00","2026-12-02T16:00","2026-12-02T17:00"],"temperature_2m":[4.8,4.4,null],
+                   "precipitation_probability":[80,60,40],"weather_code":[61,3,0]},
+         "daily":{"time":["2026-12-02","2026-12-03"],"weather_code":[63,2],"temperature_2m_max":[6.1,5.0],
+                  "temperature_2m_min":[2.3,-0.4],"precipitation_probability_max":[90,15]}}
+        """;
+        var now = new DateTimeOffset(2026, 12, 2, 15, 50, 0, TimeSpan.FromHours(1));
+        var r = OpenMeteo.Parse(json, now);
+        Eq(4.6, r.Temperature); Eq(1.2, r.FeelsLike); Eq(87.0, r.Humidity); Eq(14.8, r.WindSpeed);
+        Eq(WeatherCondition.Rain, r.Condition);
+        True(r.IsDay, "Tag");
+        Eq(2, r.Hours.Count);                                       // 15:00 ist vorbei
+        Eq(4.4, r.Hours[0].Temperature); Eq(null, r.Hours[1].Temperature);
+        Eq(WeatherCondition.Cloudy, r.Hours[0].Condition);
+        Eq(6.1, r.Today!.Max); Eq(-0.4, r.Tomorrow!.Min); Eq(WeatherCondition.PartlyCloudy, r.Tomorrow.Condition);
+        Eq(WeatherCondition.Thunderstorm, OpenMeteo.FromWmo(95));
+        Eq(WeatherCondition.Snow, OpenMeteo.FromWmo(86));
+        Eq(WeatherCondition.Sleet, OpenMeteo.FromWmo(67));
+
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        Eq("5° Regen", WeatherText.Get(r, WeatherField.Summary, "Hannover", de));
+        Eq("6° / 2° · 90 %", WeatherText.Get(r, WeatherField.TodayRange, "", de));
+        Eq("Hannover", WeatherText.Get(r, WeatherField.PlaceOrAlert, "Hannover", de));
+        Eq("15 km/h SW Böen 33", WeatherText.Get(r, WeatherField.Wind, "", de));
+        Eq("", WeatherText.Get(null, WeatherField.Summary, "", de));
+
+        var places = OpenMeteo.ParseGeocode("""{"results":[{"name":"Hannover","latitude":52.37,"longitude":9.73,"country":"Deutschland","admin1":"Niedersachsen"},{"name":"kaputt"}]}""");
+        Eq(1, places.Count);
+        Eq("Hannover, Niedersachsen, Deutschland", places[0].Display);
+        Eq(0, OpenMeteo.ParseGeocode("{\"generationtime_ms\":0.5}").Count);
+        True(OpenMeteo.ForecastUrl(52.3759, 9.732).Contains("latitude=52.3759&longitude=9.732"), "URL mit Punkt statt Komma");
+    }),
+    ("Wetter: Bright Sky lesen, Warnungen, Sensoren, Symbol", () =>
+    {
+        var current = """
+        {"weather":{"timestamp":"2026-12-02T14:30:00+00:00","source_id":1,"cloud_cover":75,"condition":"dry","icon":"partly-cloudy-night",
+                    "pressure_msl":1010.1,"relative_humidity":80,"temperature":3.0,"precipitation_10":0,"precipitation_60":0.4,
+                    "wind_speed_10":20.0,"wind_direction_10":90,"wind_gust_speed_10":41.0},
+         "sources":[{"id":1,"station_name":"Hannover","distance":4000}]}
+        """;
+        var hourly = """
+        {"weather":[
+          {"timestamp":"2026-12-02T08:00:00+01:00","temperature":1.0,"icon":"cloudy","condition":"dry","precipitation_probability":null},
+          {"timestamp":"2026-12-02T13:00:00+01:00","temperature":5.5,"icon":"rain","condition":"rain","precipitation_probability":70},
+          {"timestamp":"2026-12-02T16:00:00+01:00","temperature":3.2,"icon":"cloudy","condition":"dry","precipitation_probability":30},
+          {"timestamp":"2026-12-02T17:00:00+01:00","temperature":2.8,"icon":"clear-night","condition":"dry","precipitation_probability":10},
+          {"timestamp":"2026-12-03T12:00:00+01:00","temperature":7.0,"icon":"partly-cloudy-day","condition":"dry","precipitation_probability":5},
+          {"timestamp":"2026-12-03T23:00:00+01:00","temperature":-1.0,"icon":"snow","condition":"snow","precipitation_probability":60}]}
+        """;
+        var alerts = """
+        {"alerts":[
+          {"event_de":"STURMBÖEN","event_en":"GALE-FORCE GUSTS","headline_de":"Amtliche WARNUNG vor STURMBÖEN","headline_en":"Official WARNING of GALE-FORCE GUSTS",
+           "severity":"moderate","onset":"2026-12-02T15:00:00+01:00","expires":"2026-12-03T06:00:00+01:00"},
+          {"event_de":"FROST","headline_de":"Frost","severity":"minor","expires":"2026-12-01T06:00:00+01:00"}],
+         "location":{"name":"Region Hannover"}}
+        """;
+        var now = new DateTimeOffset(2026, 12, 2, 15, 50, 0, TimeSpan.FromHours(1));
+        var r = BrightSky.Parse(current, hourly, alerts, now);
+        Eq("Hannover", r.Station); Eq(3.0, r.Temperature); Eq(0.4, r.Precipitation); Eq(41.0, r.WindGust);
+        Eq(WeatherCondition.PartlyCloudy, r.Condition);
+        False(r.IsDay, "Nachtsymbol → Nacht");
+        True(r.FeelsLike < 0, "Windchill");
+        Eq(4, r.Hours.Count);
+        Eq(3.2, r.Hours[0].Temperature);
+        Eq(5.5, r.Today!.Max); Eq(1.0, r.Today.Min); Eq(70.0, r.Today.PrecipitationProbability);
+        Eq(WeatherCondition.Rain, r.Today.Condition);                 // schlimmstes tagsüber
+        Eq(WeatherCondition.PartlyCloudy, r.Tomorrow!.Condition);     // Schnee um 23 Uhr zählt nicht für das Tagessymbol
+        Eq(1, r.Alerts.Count);                                        // abgelaufene Warnung weg
+        Eq(2, r.WorstAlert!.Level);
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        Eq("STURMBÖEN", WeatherText.Get(r, WeatherField.PlaceOrAlert, "", de));
+        Eq("Amtliche WARNUNG vor STURMBÖEN", WeatherText.Get(r, WeatherField.Alert, "", de));
+        Eq("Hannover", WeatherText.Get(r, WeatherField.Place, "", de));
+        Eq(WeatherCondition.Thunderstorm, BrightSky.FromIcon("rain", "thunderstorm"));
+        Eq(WeatherCondition.Wind, BrightSky.FromIcon("wind", "dry"));
+        True(BrightSky.HourlyUrl(52.37, 9.73, now).Contains("date=2026-12-02T00%3A00%3A00%2B01%3A00"), "Datum im URL");
+
+        var ws = new StaticWeatherSource { Current = r, PlaceName = "Hannover" };
+        var src = new WeatherSensorSource(ws);
+        src.Update();
+        Eq(3.0, src.GetValue(WeatherSensorSource.Temperature));
+        Eq(2.0, src.GetValue(WeatherSensorSource.AlertLevel));
+        Eq(3.2, src.GetValue(WeatherSensorSource.HourTemperature(1)));
+        Eq(null, src.GetValue(WeatherSensorSource.HourTemperature(5)));
+        ws.Current = BrightSky.Parse(current, null, null, now);
+        src.Update();
+        Eq(null, src.GetValue(WeatherSensorSource.AlertLevel));       // ohne Warnung kein Wert
+        ws.Current = null;
+        src.Update();
+        Eq(null, src.GetValue(WeatherSensorSource.Temperature));
+
+        // Symbol „weather“ und Text-Baustein
+        ws.Current = r;
+        var rd = new AppletRenderer(PixelTextRasterizer.Instance, src, new SensorHistory()) { Weather = ws, Culture = de };
+        var fb = new Framebuffer();
+        rd.Render(new Applet { Widgets = { new IconWidget { W = 8, H = 8, Icon = Icons.WeatherStatus } } }, fb, DateTime.Now);
+        var moon = new Framebuffer(); moon.Blit(Icons.Get("cloud-moon"), 0, 0);
+        True(fb.Same(moon), "Symbol nachts teils bewölkt");
+        Eq("STURMBÖEN", rd.WeatherTextOf(new WeatherWidget { Field = WeatherField.PlaceOrAlert }));
+        ws.Current = null;
+        Eq("Kein Wetter", rd.WeatherTextOf(new WeatherWidget { Field = WeatherField.Condition, Placeholder = "Kein Wetter" }));
+
+        var settings = new AppSettings();
+        var list = new List<Applet>();
+        Eq(null, DefaultApplets.AddWeatherAppletOnce(list, settings));   // noch kein Dienst eingestellt
+        settings.WeatherProvider = WeatherProviderKind.OpenMeteo;
+        True(DefaultApplets.AddWeatherAppletOnce(list, settings) is not null, "Wetter-Applet nicht ergänzt");
+        list.Clear();
+        Eq(null, DefaultApplets.AddWeatherAppletOnce(list, settings));
     }),
 
     ("Medien: Position hochzählen, Texte, App-Namen", () =>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Z10.Core.Media;
+using Z10.Core.Weather;
 using Z10.Core.Model;
 using Z10.Core.Sensors;
 
@@ -40,7 +41,18 @@ public sealed class AppletRenderer
 
     /// <summary>Muss das Applet häufiger gezeichnet werden (animierte Grafik oder laufender Lauftext)?</summary>
     public bool NeedsFastRefresh(Applet applet, DateTime now) =>
-        IsAnimated(applet) || applet.Widgets.OfType<MediaWidget>().Any(m => m.Scroll && _text.Render(MediaTextOf(m, now), m.Style).Width > m.W);
+        IsAnimated(applet)
+        || applet.Widgets.OfType<MediaWidget>().Any(m => m.Scroll && _text.Render(MediaTextOf(m, now), m.Style).Width > m.W)
+        || applet.Widgets.OfType<WeatherWidget>().Any(w => w.Scroll && _text.Render(WeatherTextOf(w), w.Style).Width > w.W);
+
+    /// <summary>Quelle des Wetterberichts für Wetter-Bausteine und das Symbol „weather“.</summary>
+    public IWeatherSource? Weather { get; set; }
+
+    public string WeatherTextOf(WeatherWidget w)
+    {
+        var text = WeatherText.Get(Weather?.Current, w.Field, Weather?.PlaceName ?? "", Culture);
+        return string.IsNullOrWhiteSpace(text) ? w.Placeholder : text;
+    }
 
     public string MediaTextOf(MediaWidget m, DateTime now)
     {
@@ -130,11 +142,17 @@ public sealed class AppletRenderer
                 DrawShape(fb, sh);
                 break;
             case MediaWidget m:
-                DrawMedia(fb, m, now);
+                DrawMarquee(fb, m, MediaTextOf(m, now), m.Style, m.Align, m.Scroll, m.ScrollSpeed, now);
+                break;
+            case WeatherWidget ww:
+                DrawMarquee(fb, ww, WeatherTextOf(ww), ww.Style, ww.Align, ww.Scroll, ww.ScrollSpeed, now);
                 break;
             case IconWidget i:
-                var spec = i.Icon.Trim().Equals(Icons.MediaStatus, StringComparison.OrdinalIgnoreCase)
-                    ? Icons.ForMediaStatus(Media?.Current?.Status ?? MediaStatus.None) : i.Icon;
+                var spec = i.Icon.Trim();
+                if (spec.Equals(Icons.MediaStatus, StringComparison.OrdinalIgnoreCase))
+                    spec = Icons.ForMediaStatus(Media?.Current?.Status ?? MediaStatus.None);
+                else if (spec.Equals(Icons.WeatherStatus, StringComparison.OrdinalIgnoreCase))
+                    spec = Weather?.Current is { } wr ? Icons.ForWeather(wr.Condition, wr.IsDay) : "cloud";
                 fb.Blit(Icons.Get(spec, Images, new DateTimeOffset(now).ToUnixTimeMilliseconds()), i.X, i.Y, i.X, i.Y, i.W, i.H);
                 break;
         }
@@ -142,13 +160,13 @@ public sealed class AppletRenderer
 
     private string _drawKey = "";
 
-    private void DrawMedia(Framebuffer fb, MediaWidget m, DateTime now)
+    /// <summary>Text zeichnen; passt er nicht in den Rahmen und ist Lauftext an, läuft er durch.</summary>
+    private void DrawMarquee(Framebuffer fb, Widget m, string text, TextStyle style, TextAlign align, bool scroll, int scrollSpeed, DateTime now)
     {
-        var text = MediaTextOf(m, now);
-        var bmp = _text.Render(text, m.Style);
-        if (!m.Scroll || bmp.Width <= m.W)
+        var bmp = _text.Render(text, style);
+        if (!scroll || bmp.Width <= m.W)
         {
-            DrawText(fb, m, text, m.Style, m.Align);
+            DrawText(fb, m, text, style, align);
             return;
         }
         // Lauftext: am Anfang kurz stehen, dann nach links laufen; der Anfang folgt mit Abstand
@@ -162,7 +180,7 @@ public sealed class AppletRenderer
             }
         }
         if (st.Text != text || now < st.Start) { st.Text = text; st.Start = now; }
-        double speed = Math.Clamp(m.ScrollSpeed, 1, 200);
+        double speed = Math.Clamp(scrollSpeed, 1, 200);
         int cycle = bmp.Width + MarqueeGap;
         double cycleSec = MarqueePause.TotalSeconds + cycle / speed;
         double t = (now - st.Start).TotalSeconds % cycleSec;

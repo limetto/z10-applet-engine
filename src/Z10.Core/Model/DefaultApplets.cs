@@ -35,6 +35,33 @@ public static class DefaultApplets
         }
     };
 
+    /// <summary>Wetter: Symbol, Ort bzw. Warnung, Temperatur groß, Wetterlage und Höchst-/Tiefstwert.</summary>
+    public static Applet WeatherApplet(int order) => new()
+    {
+        Name = L("Wetter"), Order = order, DurationSeconds = 8,
+        Widgets =
+        {
+            new IconWidget { Name = L("Symbol"), X = 0, Y = 0, W = 8, H = 8, Icon = Icons.WeatherStatus },
+            new WeatherWidget { Name = L("Ort / Warnung"), X = 11, Y = 1, W = 149, H = 7, Field = Weather.WeatherField.PlaceOrAlert },
+            new SensorWidget { Name = L("Temperatur"), X = 0, Y = 11, W = 76, H = 21, Sensor = Sensors.WeatherSensorSource.Temperature,
+                               Format = "{value:0}°C", Style = Px(3) },
+            new WeatherWidget { Name = L("Wetterlage"), X = 82, Y = 13, W = 78, H = 7, Field = Weather.WeatherField.Condition,
+                                Placeholder = L("Kein Wetter") },
+            new WeatherWidget { Name = L("Heute"), X = 82, Y = 24, W = 78, H = 7, Field = Weather.WeatherField.TodayRange },
+        }
+    };
+
+    /// <summary>Wetter-Applet einmalig ergänzen, sobald ein Wetterdienst eingestellt ist.</summary>
+    public static Applet? AddWeatherAppletOnce(IList<Applet> applets, AppSettings settings)
+    {
+        if (settings.WeatherAppletAdded || settings.WeatherProvider == Weather.WeatherProviderKind.None) return null;
+        settings.WeatherAppletAdded = true;
+        if (applets.Any(a => a.Widgets.OfType<WeatherWidget>().Any())) return null;
+        var a = WeatherApplet(applets.Count == 0 ? 0 : applets.Max(x => x.Order) + 1);
+        applets.Add(a);
+        return a;
+    }
+
     public static List<Applet> Create() => new()
     {
         new Applet
