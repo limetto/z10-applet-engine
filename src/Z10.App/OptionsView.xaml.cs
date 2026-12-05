@@ -53,6 +53,7 @@ public partial class OptionsView : UserControl
         DelayBox.SelectedIndex = Math.Max(0, Array.IndexOf(Delays, s.PageDelayMs));
         ReleaseOnExitBox.IsChecked = s.ReleaseOnExit;
         BootBox.IsChecked = s.BootAnimation;
+        PriorityBox.IsChecked = s.HighPriority;
         AutoStartBox.IsChecked = AutoStart.IsEnabled();
 
         foreach (var ms in SensorIntervals)
@@ -228,7 +229,9 @@ public partial class OptionsView : UserControl
     {
         _state.Settings.ReleaseOnExit = ReleaseOnExitBox.IsChecked == true;
         _state.Settings.BootAnimation = BootBox.IsChecked == true;
+        _state.Settings.HighPriority = PriorityBox.IsChecked == true;
         _state.SaveSettings();
+        _state.ApplyPriority();
     }
 
     private void AutoStart_Click(object sender, RoutedEventArgs e)
@@ -238,6 +241,11 @@ public partial class OptionsView : UserControl
         {
             MessageBox.Show(L("Die Aufgabe für den Autostart konnte nicht geändert werden."), L("Autostart"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        else if (want)
+        {
+            _state.Settings.AutoStartTaskVersion = AutoStart.TaskVersion;
+            _state.SaveSettings();
         }
         AutoStartBox.IsChecked = AutoStart.IsEnabled();
     }

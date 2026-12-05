@@ -18,6 +18,8 @@
               <CheckBox x:Name="ReleaseOnExitBox" Content="Beim Beenden Display an die Tastatur zurückgeben" Click="Behavior_Click" Margin="0,12,0,4"/>
               <CheckBox x:Name="BootBox" Content="Startanimation (auf der Tastatur und im Startfenster)" Click="Behavior_Click"/>
               <CheckBox x:Name="AutoStartBox" Content="Mit Windows starten (über die Aufgabenplanung, ohne UAC-Abfrage)" Click="AutoStart_Click"/>
+              <CheckBox x:Name="PriorityBox" Content="Höhere Priorität (Display läuft auch bei voller CPU-Last flüssig)" Click="Behavior_Click"
+                        ToolTip="Setzt das Programm auf „Höher als normal“. Es braucht kaum Rechenzeit, nimmt sie sich bei Volllast aber zuerst."/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,20,0,0">

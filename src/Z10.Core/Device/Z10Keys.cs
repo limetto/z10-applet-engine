@@ -74,7 +74,7 @@ public sealed class Z10KeyListener : IDisposable
 
     public Z10KeyListener()
     {
-        _thread = new Thread(Loop) { IsBackground = true, Name = "Z10 Tasten" };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "Z10 Tasten", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
 

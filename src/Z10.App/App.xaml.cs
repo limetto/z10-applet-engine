@@ -48,7 +48,9 @@ public partial class App : Application
         var idle = new InputIdle();
         _idle = idle;
         State.Engine.IdleTime = () => idle.Idle(State.Settings.ScreensaverIncludeMouse);
+        State.ApplyPriority();
         State.Engine.Start();
+        State.UpgradeAutoStartTask();
 
         _window = new MainWindow(State);
         _window.Closing += (_, args) =>

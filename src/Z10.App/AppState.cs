@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Z10.Core.Device;
 using Z10.Core.Engine;
@@ -237,6 +238,32 @@ public sealed class AppState : IDisposable
     /// <summary>Soll das gefundene Update angezeigt werden (nicht übersprungen)?</summary>
     public bool ShowUpdate => AvailableUpdate is { } u && !string.Equals(Settings.SkippedVersion, u.Version.ToString(3), StringComparison.Ordinal);
 
+    /// <summary>Priorität von Prozess und Anzeige-Threads nach der Einstellung setzen.</summary>
+    public void ApplyPriority()
+    {
+        try
+        {
+            Process.GetCurrentProcess().PriorityClass =
+                Settings.HighPriority ? ProcessPriorityClass.AboveNormal : ProcessPriorityClass.Normal;
+        }
+        catch (Exception) { /* z. B. ohne Rechte – dann bleibt es bei der bisherigen */ }
+        Engine.HighPriority = Settings.HighPriority;
+    }
+
+    /// <summary>Autostart-Aufgabe aus älteren Versionen (Priorität „niedriger als normal“, 3-Tage-Limit) einmal erneuern.</summary>
+    public void UpgradeAutoStartTask()
+    {
+        if (Settings.AutoStartTaskVersion >= AutoStart.TaskVersion) return;
+        Task.Run(() =>
+        {
+            if (!AutoStart.IsEnabled() || AutoStart.Set(true))
+            {
+                Settings.AutoStartTaskVersion = AutoStart.TaskVersion;
+                Store.SaveSettings(Settings);
+            }
+        });
+    }
+
     private void ConfigureWeather() =>
         Weather.Configure(Settings.WeatherProvider, Settings.WeatherLatitude, Settings.WeatherLongitude,
                           Settings.WeatherPlace, Settings.WeatherIntervalMinutes);
@@ -274,11 +301,60 @@ public static class AutoStart
 
     public static bool IsEnabled() => Run($"/Query /TN \"{TaskName}\"") == 0;
 
+    /// <summary>Aktueller Stand der Aufgabe; ältere werden beim Start einmal neu angelegt.</summary>
+    public const int TaskVersion = 2;
+
+    /// <summary>
+    /// Aufgabe anlegen bzw. löschen. Angelegt wird sie per XML, weil „schtasks /SC ONLOGON“ sonst Vorgaben setzt,
+    /// die hier stören: Priorität 7 (niedriger als normal – bei voller CPU-Last stockt dann die Anzeige),
+    /// Abbruch nach 3 Tagen Laufzeit und kein Start im Akkubetrieb.
+    /// </summary>
     public static bool Set(bool enabled)
     {
         if (!enabled) return Run($"/Delete /TN \"{TaskName}\" /F") == 0;
         var exe = Environment.ProcessPath ?? "";
-        return Run($"/Create /TN \"{TaskName}\" /TR \"\\\"{exe}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F") == 0;
+        string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+        string Esc(string s) => System.Security.SecurityElement.Escape(s) ?? "";
+        var xml = $$"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <RegistrationInfo><Description>Z10 Applet Engine</Description></RegistrationInfo>
+              <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{{Esc(user)}}</UserId></LogonTrigger></Triggers>
+              <Principals>
+                <Principal id="Author">
+                  <UserId>{{Esc(user)}}</UserId>
+                  <LogonType>InteractiveToken</LogonType>
+                  <RunLevel>HighestAvailable</RunLevel>
+                </Principal>
+              </Principals>
+              <Settings>
+                <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+                <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+                <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+                <AllowHardTerminate>true</AllowHardTerminate>
+                <StartWhenAvailable>false</StartWhenAvailable>
+                <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+                <AllowStartOnDemand>true</AllowStartOnDemand>
+                <Enabled>true</Enabled>
+                <Hidden>false</Hidden>
+                <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+                <Priority>4</Priority>
+              </Settings>
+              <Actions Context="Author">
+                <Exec><Command>{{Esc(exe)}}</Command><Arguments>--autostart</Arguments></Exec>
+              </Actions>
+            </Task>
+            """;
+        var file = Path.Combine(Path.GetTempPath(), "z10-autostart.xml");
+        try
+        {
+            File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
+            return Run($"/Create /TN \"{TaskName}\" /XML \"{file}\" /F") == 0;
+        }
+        finally
+        {
+            try { File.Delete(file); } catch (IOException) { }
+        }
     }
 
     private static int Run(string args)

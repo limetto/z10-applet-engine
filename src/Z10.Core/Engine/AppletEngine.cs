@@ -346,18 +346,42 @@ public sealed class AppletEngine : IDisposable
         return a is null || a.DurationSeconds <= 0 ? int.MaxValue / 4 : a.DurationSeconds;
     }
 
+    private bool _highPriority;
+
+    /// <summary>
+    /// Anzeige- und Sensor-Thread mit erhöhter Priorität laufen lassen. Beide schlafen fast immer; bei 100 % CPU-Last
+    /// sorgt das dafür, dass das Display trotzdem pünktlich aktualisiert wird.
+    /// </summary>
+    public bool HighPriority
+    {
+        get => _highPriority;
+        set
+        {
+            _highPriority = value;
+            var p = value ? ThreadPriority.AboveNormal : ThreadPriority.Normal;
+            try
+            {
+                if (_thread is { IsAlive: true }) _thread.Priority = p;
+                if (_sensorThread is { IsAlive: true }) _sensorThread.Priority = p;
+            }
+            catch (ThreadStateException) { }
+        }
+    }
+
     public void Start()
     {
         if (_running) return;
         _running = true;
         _bootPending = _settings.BootAnimation;
-        _thread = new Thread(Loop) { IsBackground = true, Name = "Z10 Engine" };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "Z10 Engine",
+                                     Priority = _highPriority ? ThreadPriority.AboveNormal : ThreadPriority.Normal };
         // STA, damit die App Systemschriften mit WPF rendern kann.
         if (OperatingSystem.IsWindows()) _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
         // Sensoren in eigenem Thread lesen: Das erste Öffnen von LibreHardwareMonitor dauert mehrere Sekunden
         // und ein Durchlauf oft einige 100 ms – das soll die Anzeige (und die Startanimation) nicht ausbremsen.
-        _sensorThread = new Thread(SensorLoop) { IsBackground = true, Name = "Z10 Sensoren" };
+        _sensorThread = new Thread(SensorLoop) { IsBackground = true, Name = "Z10 Sensoren",
+                                                 Priority = _highPriority ? ThreadPriority.AboveNormal : ThreadPriority.Normal };
         _sensorThread.Start();
     }
 

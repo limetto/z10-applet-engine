@@ -27,6 +27,12 @@ public sealed class AppSettings
     public bool ReleaseOnExit { get; set; } = true;
     public bool RotationPaused { get; set; }
     public bool StartMinimized { get; set; } = true;
+
+    /// <summary>Höhere Priorität für Programm und Anzeige-Threads, damit das Display auch bei voller CPU-Last läuft.</summary>
+    public bool HighPriority { get; set; } = true;
+
+    /// <summary>Stand der Autostart-Aufgabe (ältere Aufgaben werden beim Start einmal neu angelegt).</summary>
+    public int AutoStartTaskVersion { get; set; }
     /// <summary>Startanimation auf der Tastatur und im Startfenster.</summary>
     public bool BootAnimation { get; set; } = true;
 
