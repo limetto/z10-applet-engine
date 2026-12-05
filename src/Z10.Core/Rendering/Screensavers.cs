@@ -13,6 +13,8 @@ public enum ScreensaverKind
     Campfire,
     /// <summary>Aquarium mit Fischen, Luftblasen und Wasserpflanzen.</summary>
     Aquarium,
+    /// <summary>Schneefall über einem Häuschen mit Tannen; der Schnee bleibt liegen.</summary>
+    Snowfall,
 }
 
 /// <summary>Ein Bildschirmschoner: zeichnet zu einer Zeit ein Bild. Zustand lebt im Objekt.</summary>
@@ -35,6 +37,7 @@ public static class Screensavers
             ScreensaverKind.Matrix => new MatrixSaver(rnd),
             ScreensaverKind.Campfire => new CampfireSaver(rnd),
             ScreensaverKind.Aquarium => new AquariumSaver(rnd),
+            ScreensaverKind.Snowfall => new SnowfallSaver(rnd),
             _ => new LogoSaver(),
         };
     }
@@ -45,6 +48,7 @@ public static class Screensavers
         ScreensaverKind.Matrix => "Matrix",
         ScreensaverKind.Campfire => L("Lagerfeuer"),
         ScreensaverKind.Aquarium => L("Aquarium"),
+        ScreensaverKind.Snowfall => L("Schneefall"),
         _ => "Logo",
     };
 }
@@ -506,5 +510,198 @@ internal sealed class AquariumSaver : IScreensaver
                 fb[x + col, y + r] = row[c] == '#';
             }
         }
+    }
+}
+
+/// <summary>
+/// Winternacht: Flocken in drei Tiefen fallen und pendeln im Wind, nahe Flocken bleiben auf Boden, Dach und Tannen
+/// liegen (rutschen wie Sand ab) und tauen langsam wieder weg, damit die Schneedecke nicht volläuft. Im Häuschen
+/// brennt Licht, aus dem Schornstein steigt Rauch, auf der großen Tanne blinkt ein Stern.
+/// </summary>
+internal sealed class SnowfallSaver : IScreensaver
+{
+    private const int W = 160, H = 32;
+    private const int MaxSnow = 420;          // so viele liegende Schneepixel, dann taut es oben ab
+    private readonly Random _rnd;
+    private readonly bool[,] _scene = new bool[W, H];
+    private readonly bool[,] _block = new bool[W, H];   // Innenraum der Tannen: fest, aber nicht gezeichnet
+    private readonly bool[,] _snow = new bool[W, H];
+    private int _snowCount;
+    private readonly List<Flake> _flakes = new();
+    private readonly List<(double X, double Y, double Age)> _smoke = new();
+    private double _smokeTimer, _meltTimer;
+    private (int X, int Y) _star, _chimney;
+    private readonly List<(int X, int Y)> _windows = new();
+
+    private sealed class Flake
+    {
+        public double X, Y, Speed, Phase, Sway;
+        public int Layer;                     // 0 fern, 1 mittel, 2 nah
+    }
+
+    public SnowfallSaver(Random rnd)
+    {
+        _rnd = rnd;
+        BuildScene();
+        for (int i = 0; i < 26; i++) _flakes.Add(NewFlake(0, rnd.NextDouble() * H));
+        for (int i = 0; i < 22; i++) _flakes.Add(NewFlake(1, rnd.NextDouble() * H));
+        for (int i = 0; i < 12; i++) _flakes.Add(NewFlake(2, rnd.NextDouble() * H));
+    }
+
+    private Flake NewFlake(int layer, double y) => new()
+    {
+        Layer = layer,
+        X = _rnd.NextDouble() * (W + 20) - 10,
+        Y = y,
+        Speed = layer switch { 0 => 3.5, 1 => 7, _ => 11 } * (0.8 + _rnd.NextDouble() * 0.4),
+        Phase = _rnd.NextDouble() * Math.PI * 2,
+        Sway = 0.6 + _rnd.NextDouble() * (layer + 1) * 0.6,
+    };
+
+    private void Set(int x, int y) { if (x >= 0 && x < W && y >= 0 && y < H) _scene[x, y] = true; }
+
+    private void BuildScene()
+    {
+        for (int x = 0; x < W; x++) Set(x, H - 1);                  // Boden
+        Tree(14, 31, 14);
+        Tree(30, 31, 9);
+        Tree(122, 31, 11);
+        Tree(140, 31, 17);
+        _star = (140, 31 - 17 - 2);
+        // Häuschen: Wände, Satteldach, Tür, zwei Fenster, Schornstein
+        int hx = 62, hw = 30, top = 22;
+        for (int y = top; y < H; y++) { Set(hx, y); Set(hx + hw, y); }
+        for (int i = 0; i <= hw / 2 + 2; i++)
+        {
+            Set(hx - 2 + i, top - i * 7 / (hw / 2 + 2));
+            Set(hx + hw + 2 - i, top - i * 7 / (hw / 2 + 2));
+        }
+        for (int x = hx - 2; x <= hx + hw + 2; x++) Set(x, top);
+        for (int y = 26; y < H; y++) { Set(hx + 13, y); Set(hx + 17, y); }
+        for (int x = hx + 13; x <= hx + 17; x++) Set(x, 26);
+        _windows.Add((hx + 4, 25));
+        _windows.Add((hx + 21, 25));
+        for (int y = 15; y <= 19; y++) { Set(hx + 22, y); Set(hx + 25, y); }
+        for (int x = hx + 22; x <= hx + 25; x++) Set(x, 15);
+        _chimney = (hx + 23, 13);
+    }
+
+    private void Tree(int cx, int baseY, int height)
+    {
+        Set(cx, baseY - 1); Set(cx, baseY - 2);                     // Stamm
+        int top = baseY - 2 - height;
+        // drei Etagen, jede breiter
+        for (int tier = 0; tier < 3; tier++)
+        {
+            int t0 = top + tier * height / 4, t1 = top + (tier + 2) * height / 4;
+            for (int y = t0; y <= t1; y++)
+            {
+                int half = (y - t0) * (3 + tier) / 4 + 1;
+                Set(cx - half, y); Set(cx + half, y);
+                for (int x = cx - half + 1; x < cx + half; x++) if (x is >= 0 and < W && y is >= 0 and < H) _block[x, y] = true;
+                if (y == t1) for (int x = cx - half; x <= cx + half; x++) Set(x, y);
+            }
+        }
+    }
+
+    private bool Solid(int x, int y) => x < 0 || x >= W || y >= H || (y >= 0 && (_scene[x, y] || _block[x, y] || _snow[x, y]));
+
+    private void Settle(int x, int y)
+    {
+        // wie Sand: schräg nach unten rutschen, wenn dort Platz ist
+        for (int step = 0; step < 6; step++)
+        {
+            bool left = !Solid(x - 1, y + 1), right = !Solid(x + 1, y + 1);
+            if (!Solid(x, y + 1)) { y++; continue; }
+            if (left && right) { x += _rnd.Next(2) == 0 ? -1 : 1; y++; }
+            else if (left && _rnd.Next(3) > 0) { x--; y++; }
+            else if (right && _rnd.Next(3) > 0) { x++; y++; }
+            else break;
+        }
+        if (x < 0 || x >= W || y < 0 || y >= H || Solid(x, y)) return;
+        _snow[x, y] = true;
+        _snowCount++;
+    }
+
+    private void MeltOne()
+    {
+        // oberstes Schneepixel wegtauen – von mehreren Zufallsspalten die höchste, das glättet die Decke
+        int bestX = -1, bestY = H;
+        for (int tries = 0; tries < 10; tries++)
+        {
+            int x = _rnd.Next(W);
+            for (int y = 0; y < H; y++)
+                if (_snow[x, y]) { if (y < bestY) { bestY = y; bestX = x; } break; }
+        }
+        if (bestX >= 0) { _snow[bestX, bestY] = false; _snowCount--; }
+    }
+
+    public void Render(Framebuffer fb, double t, double dt)
+    {
+        double wind = 2.2 * Math.Sin(t * 0.13) + 1.4 * Math.Sin(t * 0.41 + 1) + 0.6;
+
+        // Rauch aus dem Schornstein
+        _smokeTimer += dt;
+        if (_smokeTimer > 0.45) { _smokeTimer = 0; _smoke.Add((_chimney.X + _rnd.NextDouble() * 2 - 1, _chimney.Y, 0)); }
+        for (int i = _smoke.Count - 1; i >= 0; i--)
+        {
+            var (x, y, age) = _smoke[i];
+            age += dt;
+            if (age > 4 || y < -2) { _smoke.RemoveAt(i); continue; }
+            _smoke[i] = (x + (wind * 0.8 + Math.Sin(age * 3) * 1.5) * dt, y - 3.2 * dt, age);
+            int px = (int)Math.Round(_smoke[i].X), py = (int)Math.Round(_smoke[i].Y);
+            if (age < 1.2 || (int)(age * 6) % 2 == 0) fb[px, py] = true;
+            if (age > 1.5 && age < 3) fb[px + 1, py] = true;
+        }
+
+        // Flocken bewegen; nahe und mittlere bleiben liegen
+        foreach (var f in _flakes)
+        {
+            double layerWind = wind * (0.5 + f.Layer * 0.35);
+            f.X += (layerWind + Math.Sin(t * (0.9 + f.Layer * 0.3) + f.Phase) * f.Sway * 2) * dt;
+            f.Y += f.Speed * dt;
+            int x = (int)Math.Round(f.X), y = (int)Math.Round(f.Y);
+            if (f.Layer > 0 && x >= 0 && x < W && y >= 0 && Solid(x, y + 1) && !Solid(x, y))
+            {
+                Settle(x, y);
+                Respawn(f);
+                continue;
+            }
+            if (y >= H || f.X < -12 || f.X > W + 12) { Respawn(f); continue; }
+            if (x < 0 || x >= W || y < 0) continue;
+            if (f.Layer == 0) { if ((int)(t * 5 + f.Phase * 3) % 4 != 0) fb[x, y] = true; }
+            else fb[x, y] = true;
+            if (f.Layer == 2)
+            {
+                // nahe Flocken als kleine Sternchen
+                fb[x - 1, y] = true; fb[x + 1, y] = true; fb[x, y - 1] = true; fb[x, y + 1] = true;
+            }
+        }
+
+        // Tauen, damit die Decke nicht volläuft (oberhalb des Grenzwerts schnell, sonst ganz langsam)
+        _meltTimer += dt;
+        double meltEvery = _snowCount > MaxSnow ? 0.02 : 1.5;
+        while (_meltTimer > meltEvery) { _meltTimer -= meltEvery; if (_snowCount > 0) MeltOne(); }
+
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                if (_scene[x, y] || _snow[x, y]) fb[x, y] = true;
+
+        // Licht in den Fenstern (mit Fensterkreuz), Stern auf der großen Tanne
+        foreach (var (wx, wy) in _windows)
+        {
+            fb.FillRect(wx, wy, 5, 4);
+            fb[wx + 2, wy] = false; fb[wx + 2, wy + 1] = false; fb[wx + 2, wy + 2] = false; fb[wx + 2, wy + 3] = false;
+            fb[wx, wy + 2] = false; fb[wx + 1, wy + 2] = false; fb[wx + 3, wy + 2] = false; fb[wx + 4, wy + 2] = false;
+        }
+        bool bright = (int)(t * 2) % 3 != 0;
+        fb[_star.X, _star.Y] = true;
+        if (bright) { fb[_star.X - 1, _star.Y] = true; fb[_star.X + 1, _star.Y] = true; fb[_star.X, _star.Y - 1] = true; fb[_star.X, _star.Y + 1] = true; }
+    }
+
+    private void Respawn(Flake f)
+    {
+        var n = NewFlake(f.Layer, -2 - _rnd.NextDouble() * 6);
+        f.X = n.X; f.Y = n.Y; f.Speed = n.Speed; f.Phase = n.Phase; f.Sway = n.Sway;
     }
 }

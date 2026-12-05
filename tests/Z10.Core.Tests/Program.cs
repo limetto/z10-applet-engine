@@ -45,6 +45,21 @@ if (args.Length == 2 && args[0] == "--dump")
         Directory.CreateDirectory(args[1]);
         File.WriteAllText(Path.Combine(args[1], "Schrift.pbm"), $"P1\n{sample.Width} {sample.Height}\n" +
             string.Join("\n", Enumerable.Range(0, sample.Height).Select(y => string.Join(" ", Enumerable.Range(0, sample.Width).Select(x => sample[x, y] ? "1" : "0")))));
+        // Schneefall nach 1 s, 20 s, 60 s und 5 min
+        {
+            var saver = Screensavers.Create(ScreensaverKind.Snowfall, 7);
+            var strip = new MonoBitmap(160, 4 * 34);
+            double t = 0; int row = 0;
+            foreach (var until in new[] { 1.0, 20, 60, 300 })
+            {
+                Framebuffer last = new();
+                while (t < until) { last = new Framebuffer(); saver.Render(last, t, 0.1); t += 0.1; }
+                strip.Blit(last, 0, row++ * 34);
+            }
+            Directory.CreateDirectory(args[1]);
+            File.WriteAllText(Path.Combine(args[1], "Schneefall.pbm"), $"P1\n{strip.Width} {strip.Height}\n" +
+                string.Join("\n", Enumerable.Range(0, strip.Height).Select(y => string.Join(" ", Enumerable.Range(0, strip.Width).Select(x => strip[x, y] ? "1" : "0")))));
+        }
         // Bogen mit allen animierten Wettersymbolen: je Zeile ein Symbol, 8 Zeitpunkte
         var names = WeatherIcons.Kinds.SelectMany(k => new[] { k + WeatherIcons.Suffix8, k + WeatherIcons.Suffix16 }).ToList();
         var sheet = new MonoBitmap(8 * 20, names.Count * 18);
