@@ -438,6 +438,27 @@ var tests = new List<(string Name, Action Body)>
         Eq(null, UpdateChecker.Parse(json.Replace("\"prerelease\":false", "\"prerelease\":true")));
     }),
 
+    ("Herunterfahren/Energiesparen: Display zurückgeben und wieder übernehmen", () =>
+    {
+        var dev = new FakeDevice();
+        var e = new AppletEngine(StaticSensorSource.Demo(), PixelTextRasterizer.Instance, () => dev, () => false,
+                                 new AppSettings { BootAnimation = false }) { ConnectGrace = TimeSpan.Zero };
+        e.SetApplets(DefaultApplets.Create().Take(1).ToList());
+        var t = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        for (int i = 0; i < 5; i++) e.Tick(t.AddSeconds(i));
+        True(dev.Reports.Any(r => r[1] == 0x21 && r[2] != 0xFE), "keine Bilder gesendet");
+        dev.Reports.Clear();
+        e.Halt(true);
+        True(dev.Reports.Any(r => r[1] == 0x21 && r[2] == 0xFE), "Display nicht freigegeben");
+        True(e.Halted, "Halted");
+        dev.Reports.Clear();
+        for (int i = 5; i < 10; i++) e.Tick(t.AddSeconds(i));
+        False(dev.Reports.Any(r => r[1] == 0x21 || r[1] == 0x20), "trotz Halt gesendet");
+        e.Halt(false);
+        for (int i = 10; i < 13; i++) e.Tick(t.AddSeconds(i));
+        True(dev.Reports.Any(r => r[1] == 0x21 && r[2] != 0xFE), "nach dem Aufwachen keine Bilder");
+    }),
+
     ("Medien: Position hochzählen, Texte, App-Namen", () =>
     {
         var t0 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);

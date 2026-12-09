@@ -68,6 +68,7 @@ public partial class App : Application
                     L("Version {0} ist verfügbar. Öffne die App für den Download.", u.Version.ToString(3)), Forms.ToolTipIcon.Info);
         });
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SessionEnding += OnSessionEnding;
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
         bool minimized = e.Args.Contains("--minimized") || (State.Settings.StartMinimized && e.Args.Contains("--autostart"));
@@ -104,10 +105,31 @@ public partial class App : Application
         catch (Exception) { }
     }
 
-    // Nach Ruhezustand/Energiesparen kann die Tastatur ihren Displayspeicher verloren haben: alles neu senden.
+    // Energiesparen: vorher das Display an die Tastatur zurückgeben (sonst bleibt das letzte Bild stehen),
+    // danach wieder übernehmen und alles neu senden (die Tastatur kann den Displayspeicher verloren haben).
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume) State.Engine.InvalidateDisplay();
+        if (e.Mode == PowerModes.Suspend) State.Engine.Halt(true);
+        else if (e.Mode == PowerModes.Resume)
+        {
+            State.Engine.Halt(false);
+            State.Engine.InvalidateDisplay();
+        }
+    }
+
+    // Herunterfahren/Neustart/Abmelden: Windows lässt nur wenige Sekunden Zeit, deshalb sofort freigeben.
+    // Wird das Herunterfahren abgebrochen (z. B. von einem anderen Programm), läuft die App weiter: dann nach einer
+    // Minute das Display wieder übernehmen.
+    private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e)
+    {
+        State.Engine.Halt(true);
+        var resume = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        resume.Tick += (_, _) =>
+        {
+            resume.Stop();
+            if (!_exiting) State.Engine.Halt(false);
+        };
+        resume.Start();
     }
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)

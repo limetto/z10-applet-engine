@@ -129,7 +129,7 @@ public sealed class AppletEngine : IDisposable
         _saver.Render(fb, (now - _saverStart).TotalSeconds, dt);
         _shownFrame = fb;
         FrameRendered?.Invoke(fb, ScreensaverApplet);
-        if (_display is not null && !Suspended) TryDevice(() => ShowOnDevice(fb));
+        if (_display is not null && Sending) TryDevice(() => ShowOnDevice(fb));
         return true;
     }
 
@@ -407,6 +407,44 @@ public sealed class AppletEngine : IDisposable
     /// <summary>true = Display an die Tastatur-Firmware zurückgegeben, die Engine sendet nichts mehr.</summary>
     public bool Suspended { get; private set; }
 
+    /// <summary>Wegen Herunterfahren, Abmelden oder Energiesparen angehalten (unabhängig von <see cref="Suspended"/>).</summary>
+    public bool Halted { get; private set; }
+
+    private bool Sending => !Suspended && !Halted;
+
+    /// <summary>
+    /// Beim Herunterfahren, Abmelden oder Energiesparen: sofort aufhören zu senden und das Display an die Tastatur
+    /// zurückgeben, damit dort nicht das letzte Bild stehen bleibt, sondern wieder die EVGA-Anzeige erscheint.
+    /// Mit <c>false</c> (nach dem Aufwachen) übernimmt die Engine das Display wieder.
+    /// Ein laufender Beleuchtungs-Schreibvorgang wird abgewartet (höchstens <paramref name="waitForJob"/>).
+    /// </summary>
+    public void Halt(bool halt, TimeSpan? waitForJob = null)
+    {
+        if (halt && DeviceBusy)
+        {
+            var until = DateTime.UtcNow + (waitForJob ?? TimeSpan.FromSeconds(3));
+            while (DeviceBusy && DateTime.UtcNow < until) Thread.Sleep(50);
+        }
+        lock (_lock)
+        {
+            if (Halted == halt) return;
+            Halted = halt;
+            if (halt)
+            {
+                if (!Suspended) { try { _display?.Release(); } catch (IOException) { } }
+            }
+            else if (!Suspended)
+            {
+                _display?.Invalidate();
+                _backlightDirty = true;
+                _firstFrame = true;
+                _nextRender = DateTime.MinValue;
+                _nextDeviceTry = DateTime.MinValue;
+            }
+        }
+        StatusChanged?.Invoke();
+    }
+
     /// <summary>Nach Ruhezustand o. Ä.: alle Seiten und Helligkeit/Kontrast sofort neu senden.</summary>
     public void InvalidateDisplay()
     {
@@ -474,7 +512,7 @@ public sealed class AppletEngine : IDisposable
         {
             display = _display;
             oldText = StatusText;
-            if (display is not null && !Suspended && job.Message is not null)
+            if (display is not null && Sending && job.Message is not null)
                 TryDevice(() => display.Show(MessageFrame(job.Message)));
             if (display is not null) Thread.Sleep(JobStartDelay);   // Tastatur nach den Displayseiten kurz Luft lassen
             display = _display;
@@ -600,7 +638,7 @@ public sealed class AppletEngine : IDisposable
 
         if (_display is not null && now < _deviceReadyAt) return;
 
-        if (_display is not null && _backlightDirty)
+        if (_display is not null && _backlightDirty && Sending)
         {
             _backlightDirty = false;
             TryDevice(() => _display.SetBacklight(_settings.Brightness, _settings.Contrast));
@@ -677,7 +715,7 @@ public sealed class AppletEngine : IDisposable
                     _bootShown = idx;
                     var frame = _bootFrames[idx];
                     FrameRendered?.Invoke(frame, BootApplet);
-                    if (_display is not null && !Suspended) TryDevice(() => ShowOnDevice(frame));
+                    if (_display is not null && Sending) TryDevice(() => ShowOnDevice(frame));
                 }
                 return;
             }
@@ -705,7 +743,7 @@ public sealed class AppletEngine : IDisposable
                     _lastShown = applet;
                     _shownFrame = slide;     // erneuter Wechsel mitten im Übergang startet vom aktuellen Bild
                     FrameRendered?.Invoke(slide, applet);
-                    if (_display is not null && !Suspended) TryDevice(() => ShowOnDevice(slide));
+                    if (_display is not null && Sending) TryDevice(() => ShowOnDevice(slide));
                     return;
                 }
                 _transFrom = null;
@@ -731,7 +769,7 @@ public sealed class AppletEngine : IDisposable
         _lastShown = applet;
         _shownFrame = fb;
         FrameRendered?.Invoke(fb, applet);
-        if (_display is not null && !Suspended) TryDevice(() => ShowOnDevice(fb));
+        if (_display is not null && Sending) TryDevice(() => ShowOnDevice(fb));
     }
 
     private void ShowOnDevice(Framebuffer fb)
