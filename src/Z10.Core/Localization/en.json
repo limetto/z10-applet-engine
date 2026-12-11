@@ -534,8 +534,6 @@
  "Wetterlage (Regen)": "Conditions (Rain)",
  "Temperatur (5°)": "Temperature (5°)",
  "Gefühlt (gefühlt 2°)": "Feels like (feels 2°)",
- "Ort, bei Warnung die Warnung": "Place, or the alert if there is one",
- "Warnung (Überschrift)": "Alert (headline)",
  "Heute (8° / 3° · 40 %)": "Today (8° / 3° · 40 %)",
  "Morgen (Morgen 6° / 1° Regen)": "Tomorrow (Tomorrow 6° / 1° Rain)",
  "Wind (15 km/h SW)": "Wind (15 km/h SW)",
@@ -568,5 +566,7 @@
  "noch nicht geprüft": "not checked yet",
  "Höhere Priorität (Display läuft auch bei voller CPU-Last flüssig)": "Higher priority (display stays smooth even at full CPU load)",
  "Setzt das Programm auf „Höher als normal“. Es braucht kaum Rechenzeit, nimmt sie sich bei Volllast aber zuerst.": "Sets the program to “Above normal”. It needs very little CPU time, but gets it first under full load.",
- "Schneefall": "Snowfall"
+ "Schneefall": "Snowfall",
+ "Ort, bei Warnungen die Warnungen": "Place, or the alerts if there are any",
+ "Warnungen (Überschriften)": "Alerts (headlines)"
 }

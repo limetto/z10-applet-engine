@@ -141,7 +141,7 @@ public partial class OptionsView : UserControl
             : L("Stand {0}", wr.Time.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture)) + " · "
               + WeatherText.Get(wr, WeatherField.Summary, "", CultureInfo.CurrentCulture)
               + (wr.Station is { Length: > 0 } st ? " · " + L("Station {0}", st) : "")
-              + (wr.WorstAlert is { } wa ? " · ⚠ " + wa.Event : "");
+              + (wr.DistinctAlerts.Count > 0 ? " · ⚠ " + string.Join(", ", wr.DistinctAlerts.Select(a => a.Event)) : "");
         var media = _state.Media.Current;
         MediaStatusText.Text = !_state.Settings.MediaEnabled ? L("ausgeschaltet")
             : media is null ? (_state.Media.Error is string me ? L("Fehler:") + " " + me : L("keine Wiedergabe"))

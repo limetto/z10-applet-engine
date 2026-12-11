@@ -48,6 +48,16 @@ public sealed class WeatherReport
     public WeatherDay? Today => Days.Count > 0 ? Days[0] : null;
     public WeatherDay? Tomorrow => Days.Count > 1 ? Days[1] : null;
     public WeatherAlert? WorstAlert => Alerts.OrderByDescending(a => a.Level).FirstOrDefault();
+
+    /// <summary>
+    /// Warnungen ohne Doppelte (der DWD meldet dasselbe Ereignis oft mehrfach, z. B. für mehrere Zeiträume),
+    /// schwerste zuerst, bei gleicher Stufe die früher beginnende.
+    /// </summary>
+    public IReadOnlyList<WeatherAlert> DistinctAlerts => Alerts
+        .GroupBy(a => a.Event.Trim().ToUpperInvariant())
+        .Select(g => g.OrderByDescending(a => a.Level).ThenBy(a => a.Onset ?? DateTimeOffset.MinValue).First())
+        .OrderByDescending(a => a.Level).ThenBy(a => a.Onset ?? DateTimeOffset.MinValue)
+        .ToList();
 }
 
 /// <summary>Liefert den zuletzt abgerufenen Wetterbericht (null = noch keiner / ausgeschaltet).</summary>
@@ -99,15 +109,18 @@ public static class WeatherText
     public static string Get(WeatherReport? r, WeatherField field, string place, CultureInfo culture)
     {
         if (r is null) return "";
-        var alert = r.WorstAlert;
+        var alerts = r.DistinctAlerts;
+        // alle Warnungen hintereinander; zu lange Texte laufen im Baustein durch
+        string Events() => string.Join(" · ", alerts.Select(a => a.Event));
+        string Headlines() => string.Join(" +++ ", alerts.Select(a => string.IsNullOrWhiteSpace(a.Headline) ? a.Event : a.Headline));
         return field switch
         {
             WeatherField.Condition => ConditionName(r.Condition, r.IsDay),
             WeatherField.Temperature => Deg(r.Temperature),
             WeatherField.FeelsLike => L("gefühlt {0}", Deg(r.FeelsLike)),
             WeatherField.Place => string.IsNullOrWhiteSpace(place) ? r.Station : place,
-            WeatherField.PlaceOrAlert => alert is not null ? alert.Event : string.IsNullOrWhiteSpace(place) ? r.Station : place,
-            WeatherField.Alert => alert is null ? "" : string.IsNullOrWhiteSpace(alert.Headline) ? alert.Event : alert.Headline,
+            WeatherField.PlaceOrAlert => alerts.Count > 0 ? Events() : string.IsNullOrWhiteSpace(place) ? r.Station : place,
+            WeatherField.Alert => Headlines(),
             WeatherField.TodayRange => r.Today is { } t ? Range(t) : "",
             WeatherField.Tomorrow => r.Tomorrow is { } m ? L("Morgen") + " " + Range(m) + " " + ConditionName(m.Condition) : "",
             WeatherField.Wind => r.WindSpeed is double w

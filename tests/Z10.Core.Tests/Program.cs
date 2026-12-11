@@ -337,7 +337,9 @@ var tests = new List<(string Name, Action Body)>
         {"alerts":[
           {"event_de":"STURMBÖEN","event_en":"GALE-FORCE GUSTS","headline_de":"Amtliche WARNUNG vor STURMBÖEN","headline_en":"Official WARNING of GALE-FORCE GUSTS",
            "severity":"moderate","onset":"2026-12-02T15:00:00+01:00","expires":"2026-12-03T06:00:00+01:00"},
-          {"event_de":"FROST","headline_de":"Frost","severity":"minor","expires":"2026-12-01T06:00:00+01:00"}],
+          {"event_de":"FROST","headline_de":"Frost","severity":"minor","expires":"2026-12-01T06:00:00+01:00"},
+          {"event_de":"GLÄTTE","headline_de":"Amtliche WARNUNG vor GLÄTTE","severity":"minor","onset":"2026-12-02T20:00:00+01:00","expires":"2026-12-03T10:00:00+01:00"},
+          {"event_de":"STURMBÖEN","headline_de":"Amtliche WARNUNG vor STURMBÖEN","severity":"minor","onset":"2026-12-03T00:00:00+01:00","expires":"2026-12-03T08:00:00+01:00"}],
          "location":{"name":"Region Hannover"}}
         """;
         var now = new DateTimeOffset(2026, 12, 2, 15, 50, 0, TimeSpan.FromHours(1));
@@ -351,11 +353,12 @@ var tests = new List<(string Name, Action Body)>
         Eq(5.5, r.Today!.Max); Eq(1.0, r.Today.Min); Eq(70.0, r.Today.PrecipitationProbability);
         Eq(WeatherCondition.Rain, r.Today.Condition);                 // schlimmstes tagsüber
         Eq(WeatherCondition.PartlyCloudy, r.Tomorrow!.Condition);     // Schnee um 23 Uhr zählt nicht für das Tagessymbol
-        Eq(1, r.Alerts.Count);                                        // abgelaufene Warnung weg
+        Eq(3, r.Alerts.Count);                                        // abgelaufene Warnung weg
         Eq(2, r.WorstAlert!.Level);
+        Eq(2, r.DistinctAlerts.Count);                                // STURMBÖEN doppelt → einmal (die schwerere)
         var de = CultureInfo.GetCultureInfo("de-DE");
-        Eq("STURMBÖEN", WeatherText.Get(r, WeatherField.PlaceOrAlert, "", de));
-        Eq("Amtliche WARNUNG vor STURMBÖEN", WeatherText.Get(r, WeatherField.Alert, "", de));
+        Eq("STURMBÖEN · GLÄTTE", WeatherText.Get(r, WeatherField.PlaceOrAlert, "", de));
+        Eq("Amtliche WARNUNG vor STURMBÖEN +++ Amtliche WARNUNG vor GLÄTTE", WeatherText.Get(r, WeatherField.Alert, "", de));
         Eq("Hannover", WeatherText.Get(r, WeatherField.Place, "", de));
         Eq(WeatherCondition.Thunderstorm, BrightSky.FromIcon("rain", "thunderstorm"));
         Eq(WeatherCondition.Wind, BrightSky.FromIcon("wind", "dry"));
@@ -382,7 +385,7 @@ var tests = new List<(string Name, Action Body)>
         rd.Render(new Applet { Widgets = { new IconWidget { W = 8, H = 8, Icon = Icons.WeatherStatus } } }, fb, DateTime.Now);
         var moon = new Framebuffer(); moon.Blit(Icons.Get("cloud-moon"), 0, 0);
         True(fb.Same(moon), "Symbol nachts teils bewölkt");
-        Eq("STURMBÖEN", rd.WeatherTextOf(new WeatherWidget { Field = WeatherField.PlaceOrAlert }));
+        Eq("STURMBÖEN · GLÄTTE", rd.WeatherTextOf(new WeatherWidget { Field = WeatherField.PlaceOrAlert }));
         ws.Current = null;
         Eq("Kein Wetter", rd.WeatherTextOf(new WeatherWidget { Field = WeatherField.Condition, Placeholder = "Kein Wetter" }));
 
