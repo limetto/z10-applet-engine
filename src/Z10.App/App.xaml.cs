@@ -61,6 +61,13 @@ public partial class App : Application
         };
 
         CreateTray();
+        _trayGuard = new TrayGuard(() =>
+        {
+            // Symbol neu anmelden (Explorer neu gestartet oder Taskleiste erst jetzt da)
+            if (_tray is null || _exiting) return;
+            _tray.Visible = false;
+            _tray.Visible = true;
+        });
         State.UpdateStateChanged += () => Dispatcher.BeginInvoke(() =>
         {
             if (_window is { IsVisible: false } && State.ShowUpdate && State.AvailableUpdate is { } u && _tray is not null)
@@ -138,6 +145,8 @@ public partial class App : Application
             State.Engine.InvalidateDisplay();
     }
 
+    private TrayGuard? _trayGuard;
+
     private void CreateTray()
     {
         var iconStream = GetResourceStream(new Uri("pack://application:,,,/app.ico"))?.Stream;
@@ -189,6 +198,7 @@ public partial class App : Application
         State.Engine.SetPreview(null);
         _idle?.Dispose();
         State.Dispose();                 // gibt das Display frei, wenn so eingestellt
+        _trayGuard?.Dispose();
         if (_tray is not null)
         {
             _tray.Visible = false;
